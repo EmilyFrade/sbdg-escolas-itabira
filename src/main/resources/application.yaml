@@ -1,0 +1,11 @@
+spring:
+  application:
+    name: sbdg
+  datasource:
+    url: jdbc:postgresql://localhost:5432/sbdg
+    username: sbdg
+    password: sbdg
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate

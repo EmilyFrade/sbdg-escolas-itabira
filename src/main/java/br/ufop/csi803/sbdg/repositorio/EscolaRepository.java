@@ -17,7 +17,6 @@ public interface EscolaRepository extends JpaRepository<Escola, Long> {
             from Escola e join e.municipio m join e.dependencia d join e.situacao s
             """;
 
-    /** O nome deve vir em minúsculas e sem acentos (ver Textos.paraBusca). */
     String FILTRO = """
             where cast(function('translate', lower(e.nome), 'áàâãéêíóôõúüç', 'aaaaeeiooouuc') as String)
                     like concat('%', :nome, '%')

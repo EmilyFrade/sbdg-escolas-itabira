@@ -2,7 +2,6 @@ package br.ufop.csi803.sbdg.web;
 
 import java.math.BigDecimal;
 
-/** Item da listagem, sem geometria: há traçados com milhares de pontos. */
 public record TrechoResumo(
         Integer idTrecho,
         Integer codIbge,

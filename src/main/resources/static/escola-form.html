@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cadastro de escola</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="">
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <main>
+    <div class="topo"><h1>Nova escola</h1></div>
+    <form id="formulario" class="formulario" novalidate>
+      <div class="painel">
+        <div class="campos">
+          <label>Código INEP
+            <input name="codInep" inputmode="numeric" maxlength="8">
+            <span class="erro" data-campo="codInep"></span>
+          </label>
+          <label>CEP (opcional)
+            <input name="cep" inputmode="numeric" maxlength="10">
+            <span class="erro" data-campo="cep"></span>
+          </label>
+          <label class="largo">Nome
+            <input name="nome" maxlength="150">
+            <span class="erro" data-campo="nome"></span>
+          </label>
+          <label>Dependência
+            <select name="codDependencia"></select>
+            <span class="erro" data-campo="codDependencia"></span>
+          </label>
+          <label>Situação
+            <select name="codSituacao"></select>
+            <span class="erro" data-campo="codSituacao"></span>
+          </label>
+          <label>Localização
+            <select name="localizacao">
+              <option value="">Selecione</option>
+              <option value="urbana">Urbana</option>
+              <option value="rural">Rural</option>
+            </select>
+            <span class="erro" data-campo="localizacao"></span>
+          </label>
+          <label>Bairro (opcional)
+            <input name="bairro" maxlength="100">
+            <span class="erro" data-campo="bairro"></span>
+          </label>
+          <label class="largo">Endereço
+            <input name="endereco" maxlength="200">
+            <span class="erro" data-campo="endereco"></span>
+          </label>
+        </div>
+        <div class="botoes">
+          <button type="submit" class="primario" disabled>Salvar</button>
+          <a class="botao" href="escolas.html">Cancelar</a>
+        </div>
+      </div>
+      <div class="painel">
+        <p class="dica">Clique no mapa para marcar a escola ou arraste o marcador. O município é definido pelo ponto. <span id="municipio"></span></p>
+        <div id="mapa" class="mapa"></div>
+        <p id="coordenadas" class="dica">Nenhum ponto marcado.</p>
+        <span class="erro" data-campo="geom"></span>
+      </div>
+    </form>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin=""></script>
+  <script src="js/comum.js"></script>
+  <script src="js/escola-form.js"></script>
+</body>
+</html>

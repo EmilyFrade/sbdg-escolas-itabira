@@ -19,7 +19,6 @@ import org.locationtech.jts.geom.Point;
 @Entity
 public class Escola {
 
-    /** Código real do INEP, informado no cadastro. */
     @Id
     private Long codInep;
 

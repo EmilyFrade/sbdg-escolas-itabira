@@ -4,7 +4,6 @@ import java.util.Map;
 import lombok.Getter;
 import org.springframework.http.HttpStatus;
 
-/** Erro previsto, com mensagem pronta para mostrar ao usuário. */
 @Getter
 public class ErroNegocio extends RuntimeException {
 

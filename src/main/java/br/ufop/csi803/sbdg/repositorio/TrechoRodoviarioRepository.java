@@ -18,7 +18,6 @@ public interface TrechoRodoviarioRepository extends JpaRepository<TrechoRodoviar
             from TrechoRodoviario t join t.municipio m join t.jurisdicao j join t.superficie s
             """;
 
-    /** Busca no código da rodovia e nos locais; o texto deve vir de Textos.paraBusca. */
     String FILTRO = """
             where cast(function('translate',
                     lower(concat(coalesce(t.codigo, ''), ' ', coalesce(t.localInicial, ''), ' ', coalesce(t.localFinal, ''))),

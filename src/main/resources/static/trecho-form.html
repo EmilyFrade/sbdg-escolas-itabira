@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cadastro de trecho</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="">
+  <link rel="stylesheet" href="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.20.8/dist/leaflet-geoman.css" integrity="sha384-++juJE6hRzkkV4Ri9H2C+3yjCTdEk4PaZxptm3cpgKKjuMcAHErn35Q/0sGitZCR" crossorigin="">
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <main>
+    <div class="topo"><h1>Novo trecho rodoviário</h1></div>
+    <form id="formulario" class="formulario" novalidate>
+      <div class="painel">
+        <div class="campos">
+          <label>Rodovia (opcional)
+            <input name="codigo" maxlength="10" placeholder="MG-129">
+            <span class="erro" data-campo="codigo"></span>
+          </label>
+          <label>Código SNV (opcional)
+            <input name="codigoSnv" maxlength="15">
+            <span class="erro" data-campo="codigoSnv"></span>
+          </label>
+          <label>Jurisdição
+            <select name="codJurisdicao"></select>
+            <span class="erro" data-campo="codJurisdicao"></span>
+          </label>
+          <label>Superfície
+            <select name="codSuperficie"></select>
+            <span class="erro" data-campo="codSuperficie"></span>
+          </label>
+          <label class="largo">Tipo de trecho (opcional)
+            <input name="tipoTrecho" maxlength="20" placeholder="Eixo Principal">
+            <span class="erro" data-campo="tipoTrecho"></span>
+          </label>
+          <label class="largo">Local inicial (opcional)
+            <input name="localInicial" maxlength="100">
+            <span class="erro" data-campo="localInicial"></span>
+          </label>
+          <label class="largo">Local final (opcional)
+            <input name="localFinal" maxlength="100">
+            <span class="erro" data-campo="localFinal"></span>
+          </label>
+        </div>
+        <div class="botoes">
+          <button type="submit" class="primario" disabled>Salvar</button>
+          <a class="botao" href="trechos.html">Cancelar</a>
+        </div>
+      </div>
+      <div class="painel">
+        <p class="dica">Use os botões do mapa para desenhar, editar ou apagar a linha. Um novo desenho substitui o anterior. O traçado deve ficar dentro de um único município. <span id="calculados"></span></p>
+        <div id="mapa" class="mapa"></div>
+        <span class="erro" data-campo="geom"></span>
+      </div>
+    </form>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin=""></script>
+  <script src="https://unpkg.com/@geoman-io/leaflet-geoman-free@2.20.8/dist/leaflet-geoman.js" integrity="sha384-l7I63Ni7Hjg2R/tvF96SG08BQhWNddZSPGGP7LGGEmJqUdOpN8V/97rMPmhuUeWu" crossorigin=""></script>
+  <script src="js/comum.js"></script>
+  <script src="js/trecho-form.js"></script>
+</body>
+</html>

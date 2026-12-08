@@ -8,7 +8,6 @@ import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import tools.jackson.databind.JsonNode;
 
-/** O município não é informado: sai da posição do ponto. */
 public record EscolaRequisicao(
         @NotNull(message = "Informe o código INEP.")
         @Min(value = 10000000, message = "O código INEP deve ter 8 dígitos.")

@@ -1,0 +1,118 @@
+:root {
+  --fundo: #f4f6f5;
+  --painel: #ffffff;
+  --texto: #1d2a26;
+  --suave: #5b6b65;
+  --borda: #d5ddd9;
+  --primaria: #14624b;
+  --primaria-escura: #0e4a38;
+  --perigo: #a92b2b;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  background: var(--fundo);
+  color: var(--texto);
+  font: 16px/1.45 system-ui, "Segoe UI", Roboto, sans-serif;
+}
+
+header {
+  background: var(--primaria);
+  color: #fff;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 28px;
+  padding: 12px 24px;
+}
+header strong { font-size: 1.05rem; }
+header nav { display: flex; flex-wrap: wrap; gap: 4px; }
+header a { color: #fff; text-decoration: none; padding: 6px 12px; border-radius: 6px; }
+header a:hover { background: var(--primaria-escura); }
+header a[aria-current] { background: #fff; color: var(--primaria); font-weight: 600; }
+
+main { max-width: 1200px; margin: 0 auto; padding: 24px 16px 48px; }
+h1 { font-size: 1.5rem; margin: 0; }
+.topo { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 16px; }
+
+.painel { background: var(--painel); border: 1px solid var(--borda); border-radius: 8px; padding: 16px; }
+
+button, .botao {
+  display: inline-block;
+  font: inherit;
+  cursor: pointer;
+  text-decoration: none;
+  padding: 8px 14px;
+  border: 1px solid var(--borda);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--texto);
+}
+button:hover, .botao:hover { border-color: var(--suave); }
+button:disabled { opacity: .5; cursor: default; }
+.primario { background: var(--primaria); border-color: var(--primaria); color: #fff; }
+.primario:hover { background: var(--primaria-escura); }
+.perigo { color: var(--perigo); }
+dialog .perigo { background: var(--perigo); border-color: var(--perigo); color: #fff; }
+:focus-visible { outline: 3px solid #e0a526; outline-offset: 1px; }
+
+label { display: block; font-size: .9rem; font-weight: 600; }
+input, select {
+  display: block;
+  width: 100%;
+  margin-top: 4px;
+  padding: 8px 10px;
+  font: inherit;
+  color: inherit;
+  background: #fff;
+  border: 1px solid #a9b6b0;
+  border-radius: 6px;
+}
+input[readonly] { background: var(--fundo); }
+.invalido { border-color: var(--perigo); }
+.erro { color: var(--perigo); font-size: .85rem; font-weight: 400; display: block; min-height: 0; }
+.dica { color: var(--suave); font-size: .9rem; margin: 8px 0; }
+
+.filtros { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; margin-bottom: 16px; }
+.filtros label { flex: 1 1 220px; }
+
+.tabela { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; font-size: .93rem; }
+th, td { text-align: left; padding: 9px 10px; border-bottom: 1px solid var(--borda); }
+th { color: var(--suave); font-size: .82rem; white-space: nowrap; }
+tbody tr:hover { background: var(--fundo); }
+.numero { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.acoes { white-space: nowrap; text-align: right; }
+.acoes > * { padding: 4px 10px; margin-left: 6px; }
+.paginacao { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between; margin-top: 14px; }
+.paginacao button + button { margin-left: 6px; }
+
+.formulario { display: grid; grid-template-columns: minmax(300px, 5fr) 7fr; gap: 16px; align-items: start; }
+.campos { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+.campos .largo { grid-column: 1 / -1; }
+.mapa { height: clamp(340px, calc(100vh - 290px), 640px); border-radius: 6px; border: 1px solid var(--borda); }
+.mapa path:focus { outline: none; }
+.botoes { display: flex; gap: 8px; margin-top: 18px; }
+@media (max-width: 800px) {
+  .formulario { grid-template-columns: 1fr; }
+}
+
+dialog { border: 0; border-radius: 10px; padding: 22px; width: min(480px, calc(100vw - 32px)); color: inherit; }
+dialog::backdrop { background: rgb(0 0 0 / .45); }
+dialog h2 { margin: 0 0 14px; font-size: 1.2rem; }
+dialog .botoes { justify-content: flex-end; }
+#aviso {
+  position: fixed;
+  left: 50%;
+  bottom: 24px;
+  transform: translateX(-50%);
+  z-index: 2000;
+  max-width: min(560px, calc(100vw - 32px));
+  padding: 12px 18px;
+  border-radius: 8px;
+  color: #fff;
+  background: var(--primaria-escura);
+}
+#aviso.falha { background: var(--perigo); }

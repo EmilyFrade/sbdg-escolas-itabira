@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Trechos rodoviários</title>
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <main>
+    <div class="topo">
+      <h1>Trechos rodoviários</h1>
+      <a class="botao primario" href="trecho-form.html">Novo trecho</a>
+    </div>
+    <div class="painel">
+      <form id="filtros" class="filtros">
+        <label>Rodovia ou local
+          <input type="search" name="busca" autocomplete="off">
+        </label>
+        <label>Município
+          <select name="codIbge" id="codIbge"><option value="">Todos</option></select>
+        </label>
+      </form>
+      <div class="tabela">
+        <table>
+          <thead><tr>
+            <th>Rodovia</th>
+            <th>Local inicial</th>
+            <th>Local final</th>
+            <th>Município</th>
+            <th>Jurisdição</th>
+            <th>Superfície</th>
+            <th class="numero">Extensão (km)</th>
+            <th></th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div id="paginacao" class="paginacao"></div>
+    </div>
+  </main>
+
+  <script src="js/comum.js"></script>
+  <script src="js/trechos.js"></script>
+</body>
+</html>

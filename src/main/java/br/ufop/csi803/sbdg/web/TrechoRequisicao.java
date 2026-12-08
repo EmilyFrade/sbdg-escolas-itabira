@@ -4,7 +4,6 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
 import tools.jackson.databind.JsonNode;
 
-/** O município sai do traçado e a extensão é calculada pelo banco. */
 public record TrechoRequisicao(
         @Size(max = 10, message = "Use no máximo 10 caracteres.")
         String codigo,

@@ -11,12 +11,10 @@ import org.locationtech.jts.io.geojson.GeoJsonReader;
 import org.locationtech.jts.io.geojson.GeoJsonWriter;
 import tools.jackson.databind.JsonNode;
 
-/** Conversão entre GeoJSON (API) e JTS (entidades), sempre em EPSG:4674. */
 public final class GeoJson {
 
     public static final int SRID = 4674;
 
-    /** Mesma precisão dos dados originais. */
     private static final int CASAS_DECIMAIS = 9;
 
     private GeoJson() {
@@ -35,7 +33,6 @@ public final class GeoJson {
         throw erro("A geometria da escola deve ser um ponto (Point).");
     }
 
-    /** Aceita LineString ou MultiLineString; a tabela guarda sempre MultiLineString. */
     public static MultiLineString lerLinha(JsonNode json) {
         Geometry geometria = ler(json, "Desenhe o traçado do trecho no mapa.");
         if (geometria instanceof MultiLineString multi) {
@@ -62,7 +59,6 @@ public final class GeoJson {
         if (geometria == null || geometria.isEmpty() || !geometria.isValid()) {
             throw erro("A geometria é vazia ou inválida.");
         }
-        // As colunas são 2D: descarta a altitude, se vier.
         geometria.apply((Coordinate c) -> c.setZ(Coordinate.NULL_ORDINATE));
         geometria.setSRID(SRID);
         return geometria;

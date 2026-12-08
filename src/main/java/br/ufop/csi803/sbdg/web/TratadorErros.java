@@ -12,7 +12,6 @@ import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
-/** Todo erro da API sai como {"mensagem": "...", "erros": {"campo": "..."}}. */
 @RestControllerAdvice
 public class TratadorErros {
 

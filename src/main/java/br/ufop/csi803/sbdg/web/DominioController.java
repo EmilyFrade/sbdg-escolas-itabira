@@ -15,7 +15,6 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Listas fixas para os campos de seleção, no formato {"codigo", "descricao"}. */
 @RestController
 @RequestMapping("/api/dominios")
 @RequiredArgsConstructor

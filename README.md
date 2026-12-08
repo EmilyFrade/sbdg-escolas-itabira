@@ -43,6 +43,27 @@ docker compose exec db psql -U sbdg -d sbdg -c "SELECT (SELECT count(*) FROM mun
 
 Para recomeçar do zero, `docker compose down -v` apaga o banco com todos os dados. Depois, repita os passos acima.
 
+## Telas
+
+Ficam em `src/main/resources/static`: escolas, trechos rodoviários e municípios. Para incluir uma tela no menu, acrescente uma linha em `MENU`, no início de `js/comum.js`. A função `criarMapa`, no mesmo arquivo, devolve um mapa Leaflet já com os limites dos municípios. As telas precisam de internet para carregar o Leaflet e o mapa de fundo.
+
+## API
+
+| Rota | Métodos | Observação |
+| --- | --- | --- |
+| `/api/escolas` | GET, POST | Filtros `nome` e `codIbge`; paginação com `page` e `size` |
+| `/api/escolas/{codInep}` | GET, PUT, DELETE | |
+| `/api/trechos` | GET, POST | Filtros `busca` (rodovia ou local) e `codIbge`; paginação com `page` e `size`; a listagem vem sem `geom` |
+| `/api/trechos/{idTrecho}` | GET, PUT, DELETE | |
+| `/api/municipios` | GET | Sem `geom` |
+| `/api/municipios/limites` | GET | Todos os municípios com `geom`, para mapas |
+| `/api/dominios/{lista}` | GET | `dependencias`, `situacoes`, `jurisdicoes` ou `superficies` |
+
+- O campo `geom` é GeoJSON, com coordenadas em longitude e latitude (EPSG:4674).
+- O município de escolas e trechos é definido pela geometria. O trecho deve ficar inteiro em um único município, com 1 m de tolerância.
+- A `extensaoKm` do trecho é calculada pelo banco.
+- Os erros vêm como `{"mensagem": "...", "erros": {"campo": "..."}}`.
+
 ## Créditos dos dados
 
 Dados de [github.com/marcio-paiva/base-geografica-educacao](https://github.com/marcio-paiva/base-geografica-educacao). Fontes originais:

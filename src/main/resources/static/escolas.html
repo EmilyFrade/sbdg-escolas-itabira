@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Escolas</title>
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <main>
+    <div class="topo">
+      <h1>Escolas</h1>
+      <a class="botao primario" href="escola-form.html">Nova escola</a>
+    </div>
+    <div class="painel">
+      <form id="filtros" class="filtros">
+        <label>Nome da escola
+          <input type="search" name="nome" autocomplete="off">
+        </label>
+        <label>Município
+          <select name="codIbge" id="codIbge"><option value="">Todos</option></select>
+        </label>
+      </form>
+      <div class="tabela">
+        <table>
+          <thead><tr>
+            <th>Código INEP</th>
+            <th>Nome</th>
+            <th>Município</th>
+            <th>Dependência</th>
+            <th>Situação</th>
+            <th>Localização</th>
+            <th>Atualizada em</th>
+            <th></th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+      <div id="paginacao" class="paginacao"></div>
+    </div>
+  </main>
+
+  <script src="js/comum.js"></script>
+  <script src="js/escolas.js"></script>
+</body>
+</html>

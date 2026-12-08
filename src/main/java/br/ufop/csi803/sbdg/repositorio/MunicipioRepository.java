@@ -19,10 +19,7 @@ public interface MunicipioRepository extends JpaRepository<Municipio, Integer> {
     @Query("select m.codIbge from Municipio m where st_within(:ponto, m.geom) = true")
     Optional<Integer> buscarCodigoPorPonto(Point ponto);
 
-    /**
-     * Município que contém a linha inteira, com 1 m de tolerância (mesmo critério da
-     * validação da base original, em que cada trecho foi cortado no limite municipal).
-     */
+    /** Município que contém a linha inteira, com 1 m de tolerância. */
     @Query(nativeQuery = true, value = """
             WITH linha AS (SELECT ST_GeomFromText(:wkt, 4674) AS geom)
             SELECT m.cod_ibge

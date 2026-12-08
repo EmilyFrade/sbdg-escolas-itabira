@@ -6,7 +6,6 @@ import tools.jackson.core.JsonGenerator;
 import tools.jackson.databind.SerializationContext;
 import tools.jackson.databind.ValueSerializer;
 
-/** Faz qualquer geometria JTS sair como GeoJSON nas respostas da API. */
 @JacksonComponent
 public class GeometrySerializer extends ValueSerializer<Geometry> {
 

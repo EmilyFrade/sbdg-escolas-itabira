@@ -2,15 +2,6 @@
 
 Sistema de banco de dados geográfico das escolas da Microrregião de Itabira (MG), com municípios, escolas e rodovias. Projeto prático de CSI803 – Banco de Dados Geográficos (UFOP).
 
-## Integrantes
-
-| Parte | Integrante |
-| --- | --- |
-| Cadastro dos dados | Emily Frade |
-| Importação e tratamento | _a preencher_ |
-| Consultas e análises espaciais | _a preencher_ |
-| Mapa interativo | _a preencher_ |
-
 ## Tecnologias
 
 - Java 21 e Spring Boot
@@ -71,3 +62,13 @@ Dados de [github.com/marcio-paiva/base-geografica-educacao](https://github.com/m
 - Municípios: IBGE (malha municipal e Censo 2022)
 - Escolas: INEP (Censo Escolar 2025), via geobr/IPEA
 - Rodovias: DNIT (SNV) e Semad/MG, via IDE-Sisema
+
+## Integrantes
+
+| Nome completo | GitHub |
+| --- | --- |
+| Emily Frade | [@emilyfrade](https://github.com/EmilyFrade) |
+| Gustavo Rodrigues | [@gusparck](https://github.com/gusparck) |
+ | João Victor Teixeira |  |
+| Márcio Paiva | [@marcio-paiva](https://github.com/marcio-paiva) |
+| Pedro Barreto | [@pedronoman](https://github.com/pedronoman)|

@@ -48,12 +48,95 @@ docker compose exec db psql -U sbdg -d sbdg -c "SELECT (SELECT count(*) FROM mun
 | `ImportacaoTest` | Linhas válidas, corrigidas e rejeitadas; números de linha do CSV; `crs` do GeoJSON; R9 na importação; efetivação feita uma vez só |
 | `ConsultaTest` | As seis consultas comparadas com a posição conhecida dos dados ou com a força bruta, e a validação dos parâmetros |
 | `ApiErrosTest` | Formato `{mensagem, erros}` para paginação inválida, domínio inexistente e parâmetro inválido |
+| `MapaTest` | Filtros das camadas, deslocamento sem mudar a geometria, simplificação sem perder trechos, recorte pela área visível, rodovia mais próxima e consulta de raio comparadas com a força bruta |
 
 Para recomeçar do zero, `docker compose down -v` apaga o banco com todos os dados. Depois, repita os passos acima.
 
+## Modelagem
+
+Resumo do modelo OMT-G e do esquema físico (Base de Conhecimento, seções 7, 8, 10, 11 e 12). Os diagramas formais da entrega podem ser desenhados a partir daqui.
+
+### Classes e representações
+
+```mermaid
+classDiagram
+    direction LR
+    class Municipio["Município «Polígono» · subdivisão planar"] {
+        cod_ibge PK
+        nome
+        uf
+        regiao_imediata
+        area_km2
+        populacao
+    }
+    class Escola["Escola «Ponto»"] {
+        cod_inep PK
+        nome
+        dependencia
+        situacao
+        localizacao
+        endereco, bairro, cep
+    }
+    class Trecho["Trecho rodoviário «Linha»"] {
+        id_trecho PK
+        codigo
+        jurisdicao
+        superficie
+        extensao_km (derivada)
+    }
+    Escola "0..*" --> "1" Municipio : contido em (RT)
+    Trecho "0..*" --> "1" Municipio : contido em (RT)
+    Trecho "0..*" .. "0..*" Municipio : intercepta / cruza / toca (consulta)
+```
+
+| Classe | Representação (seções 5.4 e 6) | Por quê |
+| --- | --- | --- |
+| Município | Polígono (`MultiPolygon`); os 18 formam uma subdivisão planar da microrregião | Interessa o formato e a fronteira: contenção, área e agregação por região |
+| Escola | Ponto (`Point`) | Só a localização interessa; a escola não tem dimensão na escala do projeto |
+| Trecho rodoviário | Linha (`MultiLineString`), cortada no limite de cada município | Localização e comprimento. Não foi modelado como rede arco-nó (R6, R7) porque o sistema não calcula rotas |
+
+As tabelas de domínio (dependência, situação, jurisdição e superfície) são classes convencionais, sem geometria.
+
+### Restrições de integridade (seções 10 e 12)
+
+| Tabela | Restrição | Onde é garantida |
+| --- | --- | --- |
+| `municipio` | R10/R11, polígono válido | `CHECK (ST_IsValid(geom))` (`ck_municipio_geom`) |
+| `municipio` | R4, subdivisão planar: os municípios não se sobrepõem | Base fixa do IBGE, que o sistema não edita (sem rota de gravação). Conferida no banco: nenhum par de municípios tem interseção de área (`ST_Relate(a, b, '2********')`) |
+| `escola` | Ponto válido e não vazio | `ck_escola_geom` |
+| `escola` | RT "contido em" município (o ponto pode estar na divisa) | Trigger `trg_rt_escola_municipio` com `ST_CoveredBy` (V4); o município é derivado da geometria |
+| `trecho_rodoviario` | R9, linha simples | `CHECK (ST_IsSimple(geom))` (`ck_trecho_simples`, V4) |
+| `trecho_rodoviario` | RT "contido em" um único município, com 1 m de tolerância | Trigger `trg_rt_trecho_municipio` com `ST_CoveredBy` em UTM 23S (V4) |
+| `trecho_rodoviario` | Extensão derivada da geometria | Trigger `trg_trecho_extensao` (V2), em UTM 23S |
+| Todas | Typmod `geometry(Tipo, 4674)` e índice GiST | V1; os índices de expressão sobre `geom::geography` estão na V5 |
+
+Pela API, uma violação de RT ou R9 volta como 400, com a mensagem no campo `geom`.
+
+### Transformações (diagrama de transformação, seção 11.1)
+
+Nenhuma classe derivada é materializada: todas são calculadas na consulta, como as classes de contorno tracejado do OMT-G.
+
+| Entrada | Operação | Saída | Onde |
+| --- | --- | --- | --- |
+| Trecho | Seleção (superfície pavimentada: PAV, DUP, EOD) | Rodovia pavimentada | Consulta "longe de rodovia pavimentada" |
+| Trecho | Buffer (raio em metros) | Faixa (polígono) | Consulta "perto de rodovias" |
+| Ponto clicado | Buffer em `geography` | Círculo do raio | Consulta e ferramenta de raio |
+| Município | Fusão (`ST_Union`) dos selecionados | Região unida | Consulta "indicadores" |
+| Escola + Município | Agregação espacial (contagem por região) | Indicadores por município | View `vw_indicadores_municipio` (V5), não materializada |
+| Trecho | Generalização cartográfica: simplificação conforme o zoom | Trecho generalizado | Camada de trechos do mapa |
+| Escola + Trecho | Menor ligação (`ST_ShortestLine`) | Ligação até a rodovia | Detalhe da escola no mapa |
+
+As apresentações estão em "Mapa interativo", abaixo.
+
+### Sistema de referência
+
+O banco guarda tudo em EPSG:4674 (SIRGAS 2000), o datum oficial do Brasil e o dos dados do IBGE (seções 14.2 e 15.4). Distâncias e áreas usam `geography` ou UTM 23S (EPSG:31983). A API devolve o GeoJSON em EPSG:4674, sem reprojetar para EPSG:4326 (WGS 84), embora a RFC 7946 e o esqueleto da seção 15.6 usem o WGS 84. A diferença entre os dois data é menor que 1 m, abaixo da precisão das coordenadas das escolas e invisível em qualquer zoom do mapa. Reprojetar a cada pedido custaria processamento sem mudar o desenho.
+
+O esquema usado é o `public`. A seção 13.4 sugere um esquema próprio (`geodata`), mas o projeto já nasceu no `public` e a mudança não altera as consultas.
+
 ## Telas
 
-Ficam em `src/main/resources/static`: escolas, trechos rodoviários, municípios, importação e consultas espaciais. Para incluir uma tela no menu, acrescente uma linha em `MENU`, no início de `js/comum.js`. A função `criarMapa`, no mesmo arquivo, devolve um mapa Leaflet já com os limites dos municípios. As telas precisam de internet para carregar o Leaflet e o mapa de fundo.
+Ficam em `src/main/resources/static`: mapa interativo (a tela inicial), escolas, trechos rodoviários, municípios, importação e consultas espaciais. Para incluir uma tela no menu, acrescente uma linha em `MENU`, no início de `js/comum.js`. A função `criarMapa`, no mesmo arquivo, devolve um mapa Leaflet já com os limites dos municípios; com `{ limites: false }`, só com o mapa de fundo. O `comum.js` também tem `formatar`, `escalaCores` (classes por quantis) e `conteudoPopup`, usados pelo mapa e pelas consultas. As telas precisam de internet para carregar o Leaflet e o mapa de fundo.
 
 ## API
 
@@ -76,12 +159,17 @@ Ficam em `src/main/resources/static`: escolas, trechos rodoviários, municípios
 | `/api/consultas/rodovias` | GET | Rodovias com código, número de trechos, km e superfícies |
 | `/api/consultas/distancia-rodovia` | GET | `raio` (km), `rodovia` e `superficie` opcionais |
 | `/api/consultas/proximas` | GET | `lon`, `lat`, `quantidade` (1 a 50) e `dependencia` opcional |
+| `/api/consultas/raio` | GET | `lon`, `lat`, `raio` (km) e `dependencia` opcional |
 | `/api/consultas/isoladas` | GET | `distancia` (km) e `rurais` (`true` ou `false`) |
 | `/api/consultas/contencao` | GET | `municipio`, `predicado` (`coveredby`, `within` ou `contains`) e `dependencia` opcional |
 | `/api/consultas/intersecao` | GET | `rodovia` e `predicado` (`intersects`, `crosses` ou `touches`) |
 | `/api/consultas/indicadores` | GET | `municipios` opcional, códigos IBGE separados por vírgula, para a união |
+| `/api/mapa/escolas` | GET | GeoJSON; filtros `municipio`, `dependencia`, `situacao`, `localizacao` e `nome`; traz `coincidentes` e `ordem_no_ponto` para o deslocamento |
+| `/api/mapa/escolas/{codInep}/rodovia` | GET | Rodovia pavimentada mais próxima e a menor ligação até ela (`ST_ShortestLine`) |
+| `/api/mapa/trechos` | GET | GeoJSON; filtros `superficie`, `jurisdicao` e `rodovia`; `zoom` define a simplificação e `area` (`oeste,sul,leste,norte`) o recorte |
+| `/api/mapa/municipios` | GET | GeoJSON com os indicadores de `vw_indicadores_municipio` |
 
-- O campo `geom` é GeoJSON, com coordenadas em longitude e latitude (EPSG:4674).
+- O campo `geom` é GeoJSON, com coordenadas em longitude e latitude (EPSG:4674). Ver "Sistema de referência" em "Modelagem".
 - O município de escolas e trechos é definido pela geometria. O trecho deve ficar inteiro em um único município, com 1 m de tolerância.
 - A `extensaoKm` do trecho é calculada pelo banco.
 - Os erros vêm como `{"mensagem": "...", "erros": {"campo": "..."}}`, inclusive os de `page` e `size`.
@@ -139,6 +227,49 @@ Os resultados foram conferidos contra cálculos independentes:
 
 Os trechos foram cortados no limite de cada município. Assim, uma rodovia que fica inteira dentro de um município, como a BR-120 ou a MG-436, intercepta esse município (`ST_Intersects`) mas não o cruza (`ST_Crosses`).
 
+## Mapa interativo
+
+`mapa.html` é a tela inicial. Ela separa a representação, que é a geometria guardada no banco, da apresentação, que é o desenho na tela (Base de Conhecimento, seção 5.3). O banco não muda; cada camada tem mais de uma apresentação, escolhida no painel, como num diagrama de apresentação do OMT-G (seção 11.2).
+
+### Diagrama de apresentação
+
+| Classe e apresentação | Simbologia e legenda | Detalhamento |
+| --- | --- | --- |
+| Escola (ponto) · Padrão · tela | Símbolo único | Círculo de 6 px, azul `#1f5fa8`, contorno branco |
+| Escola · Por dependência | Federal, Estadual, Municipal, Privada | Roxo `#6a3d9a`, azul `#1f78b4`, verde `#33a02c`, laranja `#e6550d` |
+| Escola · Por situação | Em atividade, Paralisada, Extinta | Verde `#2f8f46`, âmbar `#d08a12`, vermelho `#a92b2b` |
+| Escola · Por localização | Urbana, Rural | Azul `#1f5fa8`, marrom `#b15928` |
+| Trecho (linha) · Padrão | Traço único | Marrom `#7a4f05`, 2,5 px |
+| Trecho · Por superfície | Duplicada, Pavimentada, Em obras, Implantada, Leito natural, Planejada, Não informada | Vermelho escuro de 5 px para a duplicada até cinza de 1,5 px; tracejado para obras, sem pavimento e planejada |
+| Trecho · Por jurisdição | Federal, Estadual, Não informada | Vermelho 4 px, azul 3 px, cinza 2 px |
+| Município (subdivisão planar) · Padrão | Limite municipal | Verde `#14624b`, 1,5 px, preenchimento quase transparente |
+| Município · Coroplético | Escolas por 100 km², por 10 mil habitantes, número de escolas ou km de rodovia, em 5 faixas por quantis | Escala de cinza, como o exemplo "renda em escala de cinza" da seção 11.2, para não disputar com as cores das escolas |
+
+A legenda mostra a contagem de cada classe. Clicar numa classe esconde ou mostra essa classe no mapa.
+
+### Operações de apresentação (seção 11.2)
+
+- **Atributos gráficos e classificação:** cor, tamanho, espessura e tracejado, conforme a tabela acima.
+- **Deslocamento:** 164 escolas dividem só 34 coordenadas; num dos pontos, há 18 escolas. Elas são espalhadas em volta do ponto real, em anel ou em espiral, com uma linha até a coordenada verdadeira. O deslocamento é medido em pixels e refeito a cada zoom. A API só informa quantas escolas dividem o ponto, com uma função de janela (`count(*) OVER (PARTITION BY geom)`); a geometria não muda. O deslocamento pode ser desligado no painel.
+- **Destaque e exagero:** o elemento selecionado cresce, ganha contorno e vem para a frente.
+
+### Generalização cartográfica (seção 11.1)
+
+Os trechos têm 89.448 vértices, ou 2,3 MB em GeoJSON. A API os simplifica com `ST_SimplifyPreserveTopology` em UTM 23S, com tolerância de meio pixel no zoom pedido. A partir do zoom 12, só vem a área visível, filtrada com `&&` sobre `ST_MakeEnvelope`, que usa o índice GiST. A partir do zoom 15, a geometria vem completa. A extensão mostrada continua sendo a do banco.
+
+| Zoom | Tolerância | Vértices | Tamanho |
+| --- | --- | --- | --- |
+| 9 (região inteira) | 144 m | 1.245 | 74 KB |
+| 11 | 36 m | 2.913 | 117 KB |
+| 13 | 9 m | 6.336 | 205 KB |
+| 15 | sem simplificar | 89.448 (só a área visível é pedida) | 2,3 MB para a região inteira |
+
+### Detalhes, ferramentas e consultas
+
+- **Detalhes:** clicar num elemento mostra todos os atributos no painel. A escola tem os botões "rodovia pavimentada mais próxima" (k-NN e `ST_ShortestLine`), "escolas num raio" e "mais próximas". O município mostra os indicadores (contagem por região) e as escolas contidas. O trecho mostra os municípios que a rodovia atravessa.
+- **Ferramentas de clique:** escolas num raio a partir do ponto clicado (`ST_DWithin` com o círculo do buffer em `geography`) e as N mais próximas (k-NN).
+- **Resultados das consultas:** a tela de consultas tem o botão "Abrir no mapa interativo". O resultado entra como camada própria, com anel preto em volta das escolas e legenda. O endereço `mapa.html#consulta=<rota>&<parâmetros>` reabre o mesmo resultado.
+
 ## Créditos dos dados
 
 Dados de [github.com/marcio-paiva/base-geografica-educacao](https://github.com/marcio-paiva/base-geografica-educacao). Fontes originais:
@@ -153,6 +284,6 @@ Dados de [github.com/marcio-paiva/base-geografica-educacao](https://github.com/m
 | --- | --- |
 | Emily Frade | [@emilyfrade](https://github.com/EmilyFrade) |
 | Gustavo Rodrigues | [@gusparck](https://github.com/gusparck) |
- | João Victor Teixeira |  |
+| João Victor Teixeira | [@joaov-teixeira](https://github.com/joaov-teixeira)|
 | Márcio Paiva | [@marcio-paiva](https://github.com/marcio-paiva) |
 | Pedro Barreto | [@pedronoman](https://github.com/pedronoman)|

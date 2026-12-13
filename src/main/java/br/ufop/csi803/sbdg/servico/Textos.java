@@ -12,12 +12,20 @@ final class Textos {
         return texto == null || texto.isBlank() ? null : texto.strip();
     }
 
+    /**
+     * Texto da busca sem acentos e em minúsculas, para comparar com
+     * {@code translate(lower(coluna), ...)}. Os curingas do LIKE ({@code %} e {@code _}) e a
+     * barra viram texto comum: as consultas usam {@code ESCAPE '\'}.
+     */
     static String paraBusca(String texto) {
         if (texto == null) {
             return "";
         }
         return Normalizer.normalize(texto.strip(), Normalizer.Form.NFD)
                 .replaceAll("\\p{M}", "")
-                .toLowerCase(Locale.ROOT);
+                .toLowerCase(Locale.ROOT)
+                .replace("\\", "\\\\")
+                .replace("%", "\\%")
+                .replace("_", "\\_");
     }
 }

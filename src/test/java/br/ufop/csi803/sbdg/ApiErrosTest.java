@@ -44,6 +44,18 @@ class ApiErrosTest extends TesteIntegracao {
     }
 
     @Test
+    void regraEspacialVioladaApontaOTracado() throws Exception {
+        // Linha que cruza a si mesma, inteira em Itabira: passa pela RT e cai na R9 (ck_trecho_simples)
+        String trecho = """
+                {"codJurisdicao": "E", "codSuperficie": "PAV", "geom": {"type": "LineString",
+                 "coordinates": [[-43.29, -19.61], [-43.21, -19.69], [-43.21, -19.61], [-43.29, -19.69]]}}""";
+        HttpResponse<String> resposta = http.send(HttpRequest.newBuilder(uri("/api/trechos"))
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(trecho)).build(), HttpResponse.BodyHandlers.ofString());
+        assertErro(resposta, 400, "geom");
+    }
+
+    @Test
     void parametroInvalidoDaConsulta() throws Exception {
         assertErro(get("/api/consultas/isoladas?distancia=5&rurais=abc"), 400, "rurais");
     }

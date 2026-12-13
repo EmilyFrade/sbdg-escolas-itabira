@@ -49,14 +49,19 @@ public class TratadorErros {
     @ExceptionHandler
     ResponseEntity<Erro> integridade(DataIntegrityViolationException e) {
         String restricao = restricao(e);
-        String mensagem = switch (restricao == null ? "" : restricao) {
+        String geometria = switch (restricao == null ? "" : restricao) {
             case "ck_trecho_extensao" -> "O traçado é curto demais.";
-            case "ck_trecho_simples" -> "O traçado não pode cruzar a si mesmo (a linha deve ser simples).";
+            case "ck_trecho_simples" -> "O traçado não pode cruzar a si mesmo (R9: a linha deve ser simples).";
             case "rt_escola_municipio" -> "A escola deve ficar dentro do município (restrição RT).";
             case "rt_trecho_municipio" -> "O trecho deve ficar inteiro dentro de um único município (restrição RT).";
-            default -> "Os dados não atendem às regras do banco.";
+            default -> null;
         };
-        return ResponseEntity.status(HttpStatus.CONFLICT).body(new Erro(mensagem, Map.of()));
+        // Regra espacial violada: erro de validação no campo geom, para o formulário marcar o mapa
+        if (geometria != null) {
+            return ResponseEntity.badRequest().body(new Erro(geometria, Map.of("geom", geometria)));
+        }
+        return ResponseEntity.status(HttpStatus.CONFLICT)
+                .body(new Erro("Os dados não atendem às regras do banco.", Map.of()));
     }
 
     @ExceptionHandler({HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})

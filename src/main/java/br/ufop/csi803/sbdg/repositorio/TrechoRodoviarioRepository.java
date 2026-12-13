@@ -21,7 +21,7 @@ public interface TrechoRodoviarioRepository extends JpaRepository<TrechoRodoviar
     String FILTRO = """
             where cast(function('translate',
                     lower(concat(coalesce(t.codigo, ''), ' ', coalesce(t.localInicial, ''), ' ', coalesce(t.localFinal, ''))),
-                    'áàâãéêíóôõúüç', 'aaaaeeiooouuc') as String) like concat('%', :busca, '%')
+                    'áàâãéêíóôõúüç', 'aaaaeeiooouuc') as String) like concat('%', :busca, '%') escape '\\'
               and (:codIbge is null or t.municipio.codIbge = :codIbge)
             """;
 

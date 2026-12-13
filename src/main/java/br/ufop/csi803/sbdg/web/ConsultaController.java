@@ -41,6 +41,15 @@ public class ConsultaController {
         return servico.proximas(lon, lat, quantidade, dependencia);
     }
 
+    @GetMapping("/raio")
+    ConsultaResultado raio(
+            @RequestParam(required = false) String lon,
+            @RequestParam(required = false) String lat,
+            @RequestParam(required = false) String raio,
+            @RequestParam(required = false) String dependencia) {
+        return servico.raio(lon, lat, raio, dependencia);
+    }
+
     @GetMapping("/isoladas")
     ConsultaResultado isoladas(
             @RequestParam(required = false) String distancia,

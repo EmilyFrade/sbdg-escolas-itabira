@@ -1,5 +1,6 @@
 // Para incluir uma tela nova no menu, acrescente uma linha aqui.
 const MENU = [
+  ['mapa.html', 'Mapa'],
   ['escolas.html', 'Escolas'],
   ['trechos.html', 'Trechos rodoviários'],
   ['municipios.html', 'Municípios'],
@@ -180,12 +181,15 @@ async function salvar(formulario, metodo, rota, dados) {
   }
 }
 
-async function criarMapa(id) {
+// Mapa com o fundo do OpenStreetMap (Base, seção 15.6). Com limites: false, a tela desenha
+// os municípios por conta própria (caso do mapa interativo).
+async function criarMapa(id, { limites: comLimites = true } = {}) {
   const mapa = L.map(id).setView([-19.75, -43.15], 9);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
     maxZoom: 19,
     attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
   }).addTo(mapa);
+  if (!comLimites) return mapa;
   const municipios = await api('GET', '/municipios/limites');
   const limites = L.geoJSON(
     municipios.map((m) => ({ type: 'Feature', properties: { nome: m.nome }, geometry: m.geom })),
@@ -199,6 +203,48 @@ async function criarMapa(id) {
   // Sem animação: um zoom em andamento faria o Leaflet ignorar o próximo enquadramento
   if (municipios.length) mapa.fitBounds(limites.getBounds(), { animate: false });
   return mapa;
+}
+
+// ------------------------------------------------------------ apresentação (mapa e consultas)
+
+// Classes sequenciais em verde, da mais clara (menor valor) à mais escura
+const CLASSES_VERDES = ['#edf8e9', '#bae4b3', '#74c476', '#31a354', '#006d2c'];
+
+// Simbologia da referência das consultas (o que dá contexto ao resultado)
+const ESTILO_REFERENCIA = {
+  faixa: { color: '#b7791f', weight: 1, fillColor: '#f2c46d', fillOpacity: 0.3 },
+  trecho: { color: '#7a4f05', weight: 3, opacity: 0.85 },
+  municipio: { color: '#14624b', weight: 3, fillOpacity: 0.06 },
+  uniao: { color: '#6a3d9a', weight: 4, dashArray: '8 6', fillColor: '#6a3d9a', fillOpacity: 0.18 },
+  ligacao: { color: '#c0392b', weight: 2.5, dashArray: '5 5' },
+};
+const NOME_REFERENCIA = {
+  faixa: 'Faixa do raio (buffer)', trecho: 'Rodovia', municipio: 'Município', uniao: 'União dos selecionados (ST_Union)',
+  ponto: 'Ponto escolhido', ligacao: 'Menor ligação (ST_ShortestLine)',
+};
+
+// Número no formato brasileiro; códigos (cod_*) ficam sem separador de milhar
+function formatar(chave, valor) {
+  if (valor === null || valor === undefined) return '';
+  if (typeof valor === 'number' && !chave.startsWith('cod_')) return valor.toLocaleString('pt-BR');
+  return String(valor);
+}
+
+// Classificação por quantis em 5 classes (Base, seção 11.2: "Classificar(atributo)").
+// Devolve a função valor → cor e, em cor.quebras, os limites das faixas para a legenda.
+function escalaCores(valores, classes = CLASSES_VERDES) {
+  const ordenados = valores.filter((v) => v !== null && v !== undefined).sort((a, b) => a - b);
+  const n = classes.length;
+  const quebras = [...Array(n - 1).keys()].map((k) => ordenados[Math.floor(((k + 1) * ordenados.length) / n)]);
+  const cor = (v) => classes[quebras.filter((q) => v >= q).length];
+  cor.quebras = [ordenados[0], ...quebras, ordenados[ordenados.length - 1]];
+  cor.classes = classes;
+  return cor;
+}
+
+function conteudoPopup(propriedades, colunas) {
+  return el('div', {}, ...colunas.map((c) =>
+    el('div', {}, el('strong', {}, `${c.rotulo}: `), formatar(c.chave, propriedades[c.chave]))));
 }
 
 montarMenu();

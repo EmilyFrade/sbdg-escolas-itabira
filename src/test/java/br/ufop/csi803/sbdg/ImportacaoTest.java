@@ -76,6 +76,10 @@ class ImportacaoTest extends TesteIntegracao {
 
         ErroNegocio erro = assertThrows(ErroNegocio.class, () -> importacoes.efetivar(resumo.idImportacao()));
         assertEquals(HttpStatus.CONFLICT, erro.getStatus());
+        // Uma importação gravada não pode mais ser descartada
+        erro = assertThrows(ErroNegocio.class, () -> importacoes.descartar(resumo.idImportacao()));
+        assertEquals(HttpStatus.CONFLICT, erro.getStatus());
+        assertEquals("efetivada", importacoes.buscar(resumo.idImportacao()).situacao());
     }
 
     @Test

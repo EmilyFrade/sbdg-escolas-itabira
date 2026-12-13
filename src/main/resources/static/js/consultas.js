@@ -7,32 +7,14 @@ const abas = [...document.querySelectorAll('.abas [role=tab]')];
 const saida = document.getElementById('saida');
 const tabela = document.getElementById('resultado');
 
-// Simbologia da referência (o que dá contexto ao resultado)
-const ESTILO_REFERENCIA = {
-  faixa: { color: '#b7791f', weight: 1, fillColor: '#f2c46d', fillOpacity: 0.3 },
-  trecho: { color: '#7a4f05', weight: 3, opacity: 0.85 },
-  municipio: { color: '#14624b', weight: 3, fillOpacity: 0.06 },
-  uniao: { color: '#6a3d9a', weight: 4, dashArray: '8 6', fillColor: '#6a3d9a', fillOpacity: 0.18 },
-};
-const NOME_REFERENCIA = {
-  faixa: 'Faixa do raio (buffer)', trecho: 'Rodovia', municipio: 'Município', uniao: 'União dos selecionados (ST_Union)',
-  ponto: 'Ponto escolhido',
-};
 const COR_ESCOLA = '#1f5fa8';
 const COR_POLIGONO = '#2f8f46';
-const CLASSES = ['#edf8e9', '#bae4b3', '#74c476', '#31a354', '#006d2c'];
 
 let mapa;
 let grupo;
 let camadasResultado = [];
 let atual = null; // { formulario, dados, ordem }
 let pedido = 0; // só a resposta do último pedido é mostrada
-
-const formatar = (chave, valor) => {
-  if (valor === null || valor === undefined) return '';
-  if (typeof valor === 'number' && !chave.startsWith('cod_')) return valor.toLocaleString('pt-BR');
-  return String(valor);
-};
 
 // ------------------------------------------------------------ abas e formulários
 
@@ -64,7 +46,7 @@ async function executar(formulario) {
     // Uma troca rápida de aba deixa pedidos antigos em voo; a resposta deles é descartada
     if (meu !== pedido) return;
     mostrarErros(formulario, {});
-    atual = { formulario, dados, ordem: null };
+    atual = { formulario, dados, ordem: null, parametros };
     mostrar();
   } catch (e) {
     if (meu !== pedido) return;
@@ -83,6 +65,8 @@ function mostrar() {
   document.getElementById('titulo').textContent = dados.titulo;
   document.getElementById('tecnica').textContent = dados.tecnica;
   document.getElementById('base').textContent = dados.base;
+  // O mesmo pedido, repetido pelo mapa interativo (Integrante 5) como camada de resultado
+  document.getElementById('abrir-mapa').href = `mapa.html#consulta=${atual.formulario.dataset.rota}&${atual.parametros}`;
   document.getElementById('resumo').replaceChildren(...Object.entries(dados.resumo).map(([rotulo, valor]) =>
     el('div', { className: 'cartao' }, el('strong', {}, formatar('', valor)), el('span', {}, rotulo))));
   document.getElementById('sql').textContent = dados.sql;
@@ -128,11 +112,6 @@ function montarTabela() {
   if (!indices.length) {
     corpo.append(el('tr', {}, el('td', { colSpan: dados.colunas.length + 1 }, 'Nenhum resultado.')));
   }
-}
-
-function conteudoPopup(propriedades, colunas) {
-  return el('div', {}, ...colunas.map((c) =>
-    el('div', {}, el('strong', {}, `${c.rotulo}: `), formatar(c.chave, propriedades[c.chave]))));
 }
 
 // ------------------------------------------------------------ mapa
@@ -191,15 +170,6 @@ function desenharMapa() {
   montarLegenda(rota, dados, cor);
 }
 
-// Classes por quantis (5 classes, sequencial em verde)
-function escalaCores(valores) {
-  const ordenados = valores.filter((v) => v !== null).sort((a, b) => a - b);
-  const quebras = [1, 2, 3, 4].map((k) => ordenados[Math.floor((k * ordenados.length) / 5)]);
-  const cor = (v) => CLASSES[quebras.filter((q) => v >= q).length];
-  cor.quebras = [ordenados[0], ...quebras, ordenados[ordenados.length - 1]];
-  return cor;
-}
-
 function montarLegenda(rota, dados, cor) {
   const itens = [];
   const tipos = [...new Set(dados.referencia.features.map((f) => f.properties.tipo))];
@@ -207,7 +177,7 @@ function montarLegenda(rota, dados, cor) {
     const q = cor.quebras;
     const opcao = atual.formulario.elements.variavel.selectedOptions[0].textContent;
     itens.push(el('strong', {}, opcao));
-    CLASSES.forEach((c, i) => itens.push(el('span', {}, el('i', { className: 'quadrado', style: `background:${c}` }),
+    cor.classes.forEach((c, i) => itens.push(el('span', {}, el('i', { className: 'quadrado', style: `background:${c}` }),
       `${formatar('', q[i])} – ${formatar('', q[i + 1])}`)));
   } else if (dados.resultado.features[0]?.geometry.type === 'Point') {
     itens.push(el('span', {}, el('i', { style: `background:${COR_ESCOLA}` }), 'Escola do resultado'));

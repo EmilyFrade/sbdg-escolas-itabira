@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mapa interativo</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="">
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <main class="pagina-mapa">
+    <aside class="painel-mapa" aria-label="Camadas, ferramentas e detalhes">
+      <h1>Mapa interativo</h1>
+      <p class="dica">Ligue as camadas, escolha como cada uma é apresentada e clique nos elementos para ver os detalhes. Clicar numa classe da legenda esconde ou mostra essa classe.</p>
+
+      <!-- Uma seção por classe do diagrama de apresentação (Base, seção 11.2) -->
+      <section class="camada" data-camada="escolas">
+        <h2><label><input type="checkbox" name="visivel" checked> Escolas <small>ponto</small></label></h2>
+        <label>Apresentação
+          <select name="apresentacao">
+            <option value="padrao">Padrão (símbolo único)</option>
+            <option value="dependencia" selected>Por dependência administrativa</option>
+            <option value="situacao">Por situação de funcionamento</option>
+            <option value="localizacao">Por localização</option>
+          </select>
+        </label>
+        <ul class="legenda-mapa" aria-label="Legenda das escolas"></ul>
+        <label class="opcao"><input type="checkbox" name="deslocar" checked> Deslocar escolas que dividem a mesma coordenada</label>
+        <p class="dica nota" id="nota-deslocamento"></p>
+        <details>
+          <summary>Filtros</summary>
+          <form class="filtros-mapa" id="filtros-escolas">
+            <label>Nome <input type="search" name="nome" autocomplete="off"></label>
+            <label>Município <select name="municipio" class="municipios"><option value="">Todos</option></select></label>
+            <label>Dependência <select name="dependencia" class="dependencias"><option value="">Todas</option></select></label>
+            <label>Situação <select name="situacao" class="situacoes"><option value="">Todas</option></select></label>
+            <label>Localização
+              <select name="localizacao">
+                <option value="">Todas</option><option value="urbana">Urbana</option><option value="rural">Rural</option>
+              </select>
+            </label>
+          </form>
+        </details>
+      </section>
+
+      <section class="camada" data-camada="trechos">
+        <h2><label><input type="checkbox" name="visivel" checked> Trechos rodoviários <small>linha</small></label></h2>
+        <label>Apresentação
+          <select name="apresentacao">
+            <option value="padrao">Padrão (traço único)</option>
+            <option value="superficie" selected>Por tipo de superfície</option>
+            <option value="jurisdicao">Por jurisdição</option>
+          </select>
+        </label>
+        <ul class="legenda-mapa" aria-label="Legenda dos trechos"></ul>
+        <p class="dica nota" id="nota-generalizacao"></p>
+        <details>
+          <summary>Filtros</summary>
+          <form class="filtros-mapa" id="filtros-trechos">
+            <label>Rodovia <select name="rodovia" class="rodovias"><option value="">Todas</option></select></label>
+            <label>Superfície <select name="superficie" class="superficies"><option value="">Todas</option></select></label>
+            <label>Jurisdição <select name="jurisdicao" class="jurisdicoes"><option value="">Todas</option></select></label>
+          </form>
+        </details>
+      </section>
+
+      <section class="camada" data-camada="municipios">
+        <h2><label><input type="checkbox" name="visivel" checked> Municípios <small>subdivisão planar</small></label></h2>
+        <label>Apresentação
+          <select name="apresentacao">
+            <option value="padrao">Padrão (só o limite)</option>
+            <option value="escolas_100km2">Escolas por 100 km²</option>
+            <option value="escolas_10mil_hab">Escolas por 10 mil habitantes</option>
+            <option value="escolas">Número de escolas</option>
+            <option value="km_rodovia">Km de rodovia</option>
+          </select>
+        </label>
+        <ul class="legenda-mapa" aria-label="Legenda dos municípios"></ul>
+      </section>
+
+      <section class="ferramentas">
+        <h2>Clique no mapa</h2>
+        <fieldset>
+          <legend class="sr">O que o clique faz</legend>
+          <label class="opcao"><input type="radio" name="ferramenta" value="detalhes" checked> Ver detalhes do elemento</label>
+          <label class="opcao"><input type="radio" name="ferramenta" value="raio"> Escolas num raio de
+            <input type="number" name="raio" value="3" min="0.05" max="50" step="0.5" aria-label="Raio em km"> km</label>
+          <label class="opcao"><input type="radio" name="ferramenta" value="proximas"> As
+            <input type="number" name="quantidade" value="5" min="1" max="50" step="1" aria-label="Quantidade de escolas"> escolas mais próximas</label>
+        </fieldset>
+      </section>
+
+      <section id="painel-consulta" class="resultado-mapa" hidden aria-live="polite">
+        <h2 id="consulta-titulo"></h2>
+        <p class="dica" id="consulta-tecnica"></p>
+        <div class="resumo compacto" id="consulta-resumo"></div>
+        <ul class="legenda-mapa" id="consulta-legenda" aria-label="Legenda do resultado"></ul>
+        <div class="botoes">
+          <button type="button" id="consulta-remover">Remover resultado</button>
+          <a class="botao" id="consulta-abrir" href="consultas.html">Abrir nas consultas</a>
+        </div>
+      </section>
+
+      <section id="painel-detalhes" class="resultado-mapa" hidden aria-live="polite">
+        <h2 id="detalhes-titulo"></h2>
+        <p class="dica" id="detalhes-tipo"></p>
+        <dl class="atributos" id="detalhes-atributos"></dl>
+        <p class="dica nota" id="detalhes-nota" hidden></p>
+        <div class="botoes" id="detalhes-acoes"></div>
+      </section>
+    </aside>
+
+    <div id="mapa" class="mapa-cheio"></div>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin=""></script>
+  <script src="js/comum.js"></script>
+  <script src="js/mapa.js"></script>
+</body>
+</html>

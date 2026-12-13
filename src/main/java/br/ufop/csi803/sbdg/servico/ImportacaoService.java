@@ -158,10 +158,17 @@ public class ImportacaoService {
                 new DataClassRowMapper<>(FonteDado.class));
     }
 
+    /**
+     * Trava a importação (FOR UPDATE) antes de conferir a situação. Assim, gravar e descartar
+     * a mesma importação ao mesmo tempo ficam em fila: a segunda operação espera a primeira
+     * terminar, lê a situação já atualizada e recusa.
+     */
     private void exigirPendente(Integer id) {
-        ImportacaoResumo importacao = buscar(id);
-        if (!"pendente".equals(importacao.situacao())) {
-            throw ErroNegocio.conflito("situacao", "Esta importação já está " + importacao.situacao() + ".");
+        buscar(id); // 404 se não existir
+        String situacao = jdbc.queryForObject(
+                "SELECT situacao FROM importacao WHERE id_importacao = ? FOR UPDATE", String.class, id);
+        if (!"pendente".equals(situacao)) {
+            throw ErroNegocio.conflito("situacao", "Esta importação já está " + situacao + ".");
         }
     }
 

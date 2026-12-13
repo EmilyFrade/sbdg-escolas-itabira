@@ -1,5 +1,9 @@
 package br.ufop.csi803.sbdg.servico;
 
+import static br.ufop.csi803.sbdg.servico.SqlEspacial.inteiro;
+import static br.ufop.csi803.sbdg.servico.SqlEspacial.numero;
+import static br.ufop.csi803.sbdg.servico.SqlEspacial.vazio;
+
 import br.ufop.csi803.sbdg.web.ConsultaResultado;
 import br.ufop.csi803.sbdg.web.ConsultaResultado.Coluna;
 import br.ufop.csi803.sbdg.web.ErroNegocio;
@@ -17,7 +21,6 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Consultas e análises espaciais (Integrante 4): distância, contenção, interseção e
@@ -68,7 +71,7 @@ public class ConsultaService {
             new Coluna("localizacao", "Localização"));
 
     private final NamedParameterJdbcTemplate jdbc;
-    private final JsonMapper json;
+    private final SqlEspacial espacial;
 
     public List<Rodovia> rodovias() {
         return jdbc.query("""
@@ -90,14 +93,14 @@ public class ConsultaService {
         if (vazio(rodovia) == null) {
             rodovia = null;
         } else {
-            exigirRodovia(rodovia, "rodovia");
+            espacial.exigirRodovia(rodovia, "rodovia");
             filtro.append("\n          AND r.codigo = :rodovia");
             p.addValue("rodovia", rodovia);
         }
         if (vazio(superficie) == null) {
             superficie = null;
         } else {
-            exigir("SELECT EXISTS (SELECT 1 FROM dominio_superficie WHERE cod_superficie = :superficie)",
+            espacial.exigir("SELECT EXISTS (SELECT 1 FROM dominio_superficie WHERE cod_superficie = :superficie)",
                     p.addValue("superficie", superficie), "superficie", "Esta superfície não existe.");
             filtro.append("\n          AND r.cod_superficie = :superficie");
         }
@@ -129,7 +132,7 @@ public class ConsultaService {
         // o desenho: as linhas são simplificadas em UTM 23S antes, porque o buffer das
         // linhas originais (~89 mil vértices) levava cerca de 2 s. A seleção das escolas
         // continua exata, feita com ST_DWithin na consulta principal.
-        JsonNode referencia = colecao("""
+        JsonNode referencia = espacial.colecao("""
                 SELECT 'faixa' AS tipo, 'Faixa de ' || :raio_m / 1000 || ' km' AS rotulo,
                        ST_Transform(ST_Buffer(ST_Union(ST_Simplify(ST_Transform(r.geom, 31983),
                            greatest(:raio_m / 20, 25))), :raio_m, 'quad_segs=4'), 4674) AS geom
@@ -139,7 +142,7 @@ public class ConsultaService {
                 SELECT 'trecho', coalesce(nullif(r.codigo, ''), 'sem código'), r.geom
                 %s""".formatted(trechos, trechos), p);
 
-        JsonNode resultado = colecao(sql, p);
+        JsonNode resultado = espacial.colecao(sql, p);
         Map<String, Object> resumo = new LinkedHashMap<>();
         resumo.put("Escolas no raio", resultado.get("features").size());
         resumo.put("Raio (km)", raioKm);
@@ -162,7 +165,7 @@ public class ConsultaService {
         MapSqlParameterSource p = new MapSqlParameterSource().addValue("lon", x).addValue("lat", y).addValue("n", n);
         String filtro = "";
         if (vazio(dependencia) != null) {
-            p.addValue("dependencia", exigirDependencia(dependencia));
+            p.addValue("dependencia", espacial.exigirDependencia(dependencia));
             filtro = "\n    WHERE e.cod_dependencia = :dependencia";
         }
 
@@ -179,8 +182,8 @@ public class ConsultaService {
                 ORDER BY distancia_m   -- desempate pela distância exata
                 LIMIT :n""".formatted(ESCOLA_COLUNAS, PONTO, ESCOLA_JUNCOES.replace("\n", "\n    "), filtro, PONTO);
 
-        JsonNode referencia = colecao("SELECT 'ponto' AS tipo, 'Ponto escolhido' AS rotulo, " + PONTO + " AS geom", p);
-        JsonNode resultado = colecao(sql, p);
+        JsonNode referencia = espacial.colecao("SELECT 'ponto' AS tipo, 'Ponto escolhido' AS rotulo, " + PONTO + " AS geom", p);
+        JsonNode resultado = espacial.colecao(sql, p);
         Map<String, Object> resumo = new LinkedHashMap<>();
         resumo.put("Escolas", resultado.get("features").size());
         JsonNode ultima = resultado.get("features").isEmpty() ? null
@@ -189,6 +192,54 @@ public class ConsultaService {
         return new ConsultaResultado(
                 "Escolas mais próximas de um ponto", "Distância: vizinho mais próximo (k-NN) com o operador <->",
                 "Seção 14.5 (\"farmácia mais próxima\") e 14.3 (distância em metros com GEOGRAPHY)",
+                colunas(COLUNAS_ESCOLA, "distancia_m", "Distância (m)"),
+                resumo, resultado, referencia, sql, p.getValues());
+    }
+
+    // -------------------------------------------------------------------------
+    // 2b. Distância: escolas num raio a partir de um ponto (buffer/raio, seções 14.5 e 15.6)
+    // -------------------------------------------------------------------------
+    public ConsultaResultado raio(String lon, String lat, String raio, String dependencia) {
+        double x = numero(lon, "lon", -180, 180, "a longitude");
+        double y = numero(lat, "lat", -90, 90, "a latitude");
+        double raioKm = numero(raio, "raio", 0.05, 50, "o raio");
+        MapSqlParameterSource p = new MapSqlParameterSource().addValue("lon", x).addValue("lat", y)
+                .addValue("raio_m", raioKm * 1000);
+        String filtro = "";
+        if (vazio(dependencia) != null) {
+            p.addValue("dependencia", espacial.exigirDependencia(dependencia));
+            filtro = "\n  AND e.cod_dependencia = :dependencia";
+        }
+
+        String sql = """
+                SELECT %s,
+                       round(ST_Distance(e.geom::geography, %s::geography))::int AS distancia_m,
+                       e.geom
+                %s
+                -- ST_DWithin em GEOGRAPHY: raio em metros, atendido pelo índice idx_escola_geog (V5)
+                WHERE ST_DWithin(e.geom::geography, %s::geography, :raio_m)%s
+                ORDER BY distancia_m""".formatted(ESCOLA_COLUNAS, PONTO, ESCOLA_JUNCOES, PONTO, filtro);
+
+        // O buffer em GEOGRAPHY é um círculo de verdade no terreno (seção 11.1, construção de buffers)
+        JsonNode referencia = espacial.colecao("""
+                SELECT 'faixa' AS tipo, 'Raio de ' || :raio_m / 1000 || ' km' AS rotulo,
+                       ST_Buffer(%s::geography, :raio_m, 'quad_segs=16')::geometry AS geom
+                UNION ALL
+                SELECT 'ponto', 'Ponto escolhido', %s""".formatted(PONTO, PONTO), p);
+        JsonNode resultado = espacial.colecao(sql, p);
+        Map<String, Object> resumo = new LinkedHashMap<>();
+        resumo.put("Escolas no raio", resultado.get("features").size());
+        resumo.put("Raio (km)", raioKm);
+        long rurais = 0;
+        for (JsonNode f : resultado.get("features")) {
+            if ("rural".equals(f.get("properties").get("localizacao").asString())) {
+                rurais++;
+            }
+        }
+        resumo.put("Rurais", rurais);
+        return new ConsultaResultado(
+                "Escolas num raio a partir de um ponto", "Distância: ST_DWithin com GEOGRAPHY e buffer do raio",
+                "Seções 14.3 e 14.5 (\"clientes num raio de 500 m\"); buffer: seção 11.1",
                 colunas(COLUNAS_ESCOLA, "distancia_m", "Distância (m)"),
                 resumo, resultado, referencia, sql, p.getValues());
     }
@@ -227,10 +278,10 @@ public class ConsultaService {
                 ORDER BY r.distancia_m DESC""".formatted(ESCOLA_COLUNAS, ESCOLA_JUNCOES, PAVIMENTADAS,
                 somenteRurais ? "\n  AND e.localizacao = 'rural'" : "");
 
-        JsonNode referencia = colecao("""
+        JsonNode referencia = espacial.colecao("""
                 SELECT 'trecho' AS tipo, coalesce(nullif(codigo, ''), 'sem código') AS rotulo, geom
                 FROM trecho_rodoviario WHERE cod_superficie IN %s""".formatted(PAVIMENTADAS), p);
-        JsonNode resultado = colecao(sql, p);
+        JsonNode resultado = espacial.colecao(sql, p);
         Map<String, Object> resumo = new LinkedHashMap<>();
         resumo.put("Escolas isoladas", resultado.get("features").size());
         resumo.put("Distância mínima (km)", km);
@@ -250,10 +301,10 @@ public class ConsultaService {
         if (condicao == null) {
             throw ErroNegocio.campo("predicado", "Escolha ST_CoveredBy, ST_Within ou ST_Contains.");
         }
-        MapSqlParameterSource p = new MapSqlParameterSource("municipio", exigirMunicipio(municipio));
+        MapSqlParameterSource p = new MapSqlParameterSource("municipio", espacial.exigirMunicipio(municipio, "municipio"));
         String filtro = "";
         if (vazio(dependencia) != null) {
-            p.addValue("dependencia", exigirDependencia(dependencia));
+            p.addValue("dependencia", espacial.exigirDependencia(dependencia));
             filtro = "\n  AND e.cod_dependencia = :dependencia";
         }
 
@@ -275,9 +326,9 @@ public class ConsultaService {
                        count(*) FILTER (WHERE e.cod_ibge = m.cod_ibge)      AS atributo
                 FROM municipio m JOIN escola e ON e.geom && m.geom OR e.cod_ibge = m.cod_ibge
                 WHERE m.cod_ibge = :municipio""", p);
-        JsonNode referencia = colecao("""
+        JsonNode referencia = espacial.colecao("""
                 SELECT 'municipio' AS tipo, nome AS rotulo, geom FROM municipio WHERE cod_ibge = :municipio""", p);
-        JsonNode resultado = colecao(sql, p);
+        JsonNode resultado = espacial.colecao(sql, p);
         Map<String, Object> resumo = new LinkedHashMap<>();
         resumo.put("Escolas no resultado", resultado.get("features").size());
         resumo.put("ST_CoveredBy (todas)", contagens.get("coveredby"));
@@ -303,7 +354,7 @@ public class ConsultaService {
         if (vazio(rodovia) == null) {
             throw ErroNegocio.campo("rodovia", "Escolha uma rodovia.");
         }
-        exigirRodovia(rodovia, "rodovia");
+        espacial.exigirRodovia(rodovia, "rodovia");
         MapSqlParameterSource p = new MapSqlParameterSource("rodovia", rodovia);
         String rodoviaUnida = "(SELECT ST_Union(geom) AS geom FROM trecho_rodoviario WHERE codigo = :rodovia) r";
 
@@ -322,9 +373,9 @@ public class ConsultaService {
                        count(*) FILTER (WHERE ST_Crosses(m.geom, r.geom))    AS crosses,
                        count(*) FILTER (WHERE ST_Touches(m.geom, r.geom))    AS touches
                 FROM municipio m, %s""".formatted(rodoviaUnida), p);
-        JsonNode referencia = colecao("""
+        JsonNode referencia = espacial.colecao("""
                 SELECT 'trecho' AS tipo, codigo AS rotulo, geom FROM trecho_rodoviario WHERE codigo = :rodovia""", p);
-        JsonNode resultado = colecao(sql, p);
+        JsonNode resultado = espacial.colecao(sql, p);
         Map<String, Object> resumo = new LinkedHashMap<>();
         resumo.put("Municípios no resultado", resultado.get("features").size());
         resumo.put("ST_Intersects", contagens.get("intersects"));
@@ -349,7 +400,7 @@ public class ConsultaService {
                        escolas_100km2, escolas_10mil_hab, km_rodovia, km_pavimentada, geom
                 FROM vw_indicadores_municipio   -- ver V5: COUNT/SUM com junção espacial
                 ORDER BY nome""";
-        JsonNode resultado = colecao(sql, p);
+        JsonNode resultado = espacial.colecao(sql, p);
 
         List<Integer> selecao = new ArrayList<>();
         if (vazio(municipios) != null) {
@@ -360,7 +411,7 @@ public class ConsultaService {
                 throw ErroNegocio.campo("municipio", "Selecione no máximo " + MAXIMO_MUNICIPIOS + " municípios.");
             }
             for (String codigo : codigos) {
-                selecao.add(exigirMunicipio(codigo));
+                selecao.add(espacial.exigirMunicipio(codigo, "municipio"));
             }
         }
         Map<String, Object> resumo = new LinkedHashMap<>(jdbc.queryForMap("""
@@ -368,11 +419,11 @@ public class ConsultaService {
                        round(sum(escolas) / (sum(area_km2) / 100), 2) AS "Escolas por 100 km²",
                        sum(km_rodovia) AS "Km de rodovia"
                 FROM vw_indicadores_municipio""", p));
-        JsonNode referencia = colecao("SELECT NULL::geometry AS geom WHERE false", p);
+        JsonNode referencia = espacial.colecao("SELECT NULL::geometry AS geom WHERE false", p);
         if (!selecao.isEmpty()) {
             p.addValue("municipios", selecao);
             // Fusão (dissolve) dos municípios escolhidos, como no exemplo "Santo%" da seção 14.4
-            referencia = colecao("""
+            referencia = espacial.colecao("""
                     SELECT 'uniao' AS tipo,
                            string_agg(nome, ', ' ORDER BY nome) AS rotulo,
                            count(*) AS municipios,
@@ -403,85 +454,11 @@ public class ConsultaService {
 
     // -------------------------------------------------------------------------
 
-    /** Envolve a consulta num FeatureCollection; as colunas, menos geom, viram propriedades. */
-    private JsonNode colecao(String sql, MapSqlParameterSource p) {
-        String texto = jdbc.queryForObject("""
-                SELECT json_build_object('type', 'FeatureCollection', 'features', coalesce(json_agg(
-                         json_build_object('type', 'Feature',
-                           'geometry', ST_AsGeoJSON(q.geom, 7, 0)::json,
-                           'properties', to_jsonb(q) - 'geom')), '[]'::json))::text
-                FROM (
-                """ + sql + "\n) q", p, String.class);
-        return json.readTree(texto);
-    }
-
     private static List<Coluna> colunas(List<Coluna> base, String... pares) {
         List<Coluna> lista = new ArrayList<>(base);
         for (int i = 0; i < pares.length; i += 2) {
             lista.add(new Coluna(pares[i], pares[i + 1]));
         }
         return lista;
-    }
-
-    /** Número entre mínimo e máximo; aceita vírgula decimal. O nome vem com artigo: "o raio". */
-    private static double numero(String valor, String campo, double minimo, double maximo, String nome) {
-        if (vazio(valor) == null) {
-            throw ErroNegocio.campo(campo, "Informe " + nome + ".");
-        }
-        double n;
-        try {
-            n = Double.parseDouble(valor.trim().replace(',', '.'));
-        } catch (NumberFormatException e) {
-            throw ErroNegocio.campo(campo, maiuscula(nome) + " deve ser um número.");
-        }
-        if (Double.isNaN(n) || n < minimo || n > maximo) {
-            throw ErroNegocio.campo(campo, "%s deve estar entre %s e %s.".formatted(maiuscula(nome), formatar(minimo), formatar(maximo)));
-        }
-        return n;
-    }
-
-    private static int inteiro(String valor, String campo, int minimo, int maximo, String nome) {
-        double n = numero(valor, campo, minimo, maximo, nome);
-        if (n != Math.rint(n)) {
-            throw ErroNegocio.campo(campo, maiuscula(nome) + " deve ser um número inteiro.");
-        }
-        return (int) n;
-    }
-
-    private static String maiuscula(String texto) {
-        return Character.toUpperCase(texto.charAt(0)) + texto.substring(1);
-    }
-
-    private static String formatar(double n) {
-        return n == Math.rint(n) ? String.valueOf((long) n) : String.valueOf(n).replace('.', ',');
-    }
-
-    private static String vazio(String valor) {
-        return valor == null || valor.isBlank() ? null : valor;
-    }
-
-    private void exigirRodovia(String rodovia, String campo) {
-        exigir("SELECT EXISTS (SELECT 1 FROM trecho_rodoviario WHERE codigo = :rodovia)",
-                new MapSqlParameterSource("rodovia", rodovia), campo, "Esta rodovia não existe na base.");
-    }
-
-    private int exigirMunicipio(String codigo) {
-        int cod = inteiro(codigo, "municipio", 1000000, 5999999, "o código do município");
-        exigir("SELECT EXISTS (SELECT 1 FROM municipio WHERE cod_ibge = :c)",
-                new MapSqlParameterSource("c", cod), "municipio", "Este município não está cadastrado.");
-        return cod;
-    }
-
-    private short exigirDependencia(String valor) {
-        short cod = (short) inteiro(valor, "dependencia", 1, 99, "a dependência");
-        exigir("SELECT EXISTS (SELECT 1 FROM dominio_dependencia WHERE cod_dependencia = :c)",
-                new MapSqlParameterSource("c", cod), "dependencia", "Esta dependência administrativa não existe.");
-        return cod;
-    }
-
-    private void exigir(String sql, MapSqlParameterSource p, String campo, String mensagem) {
-        if (!Boolean.TRUE.equals(jdbc.queryForObject(sql, p, Boolean.class))) {
-            throw ErroNegocio.campo(campo, mensagem);
-        }
     }
 }

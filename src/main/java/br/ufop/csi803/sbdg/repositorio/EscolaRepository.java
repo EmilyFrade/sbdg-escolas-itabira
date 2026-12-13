@@ -19,7 +19,7 @@ public interface EscolaRepository extends JpaRepository<Escola, Long> {
 
     String FILTRO = """
             where cast(function('translate', lower(e.nome), 'áàâãéêíóôõúüç', 'aaaaeeiooouuc') as String)
-                    like concat('%', :nome, '%')
+                    like concat('%', :nome, '%') escape '\\'
               and (:codIbge is null or e.municipio.codIbge = :codIbge)
             """;
 

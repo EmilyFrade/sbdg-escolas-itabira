@@ -45,6 +45,25 @@ class RegrasEspaciaisTest extends TesteIntegracao {
     }
 
     @Test
+    void municipioSobrepostoViolaR4() {
+        // metade dentro de Itabira e metade dentro de João Monlevade
+        var erro = assertThrows(DataIntegrityViolationException.class, () -> jdbc.update("""
+                INSERT INTO municipio (cod_ibge, nome, uf, regiao_imediata, area_km2, populacao, geom)
+                VALUES (3100001, 'Sobreposto', 'MG', 'X', 1, 0, ST_GeomFromText(
+                    'MULTIPOLYGON(((-43.25 -19.68, -43.15 -19.68, -43.15 -19.62, -43.25 -19.62, -43.25 -19.68)))', 4674))"""));
+        assertEquals("r4_municipio_subdivisao", TratadorErros.restricao(erro));
+    }
+
+    @Test
+    void municipioVizinhoQueSoTocaADivisaAtendeR4() {
+        // ao sul de Itabira, dividindo só a divisa em lat -19.70
+        assertEquals(1, jdbc.update("""
+                INSERT INTO municipio (cod_ibge, nome, uf, regiao_imediata, area_km2, populacao, geom)
+                VALUES (3100002, 'Vizinho', 'MG', 'X', 1, 0, ST_GeomFromText(
+                    'MULTIPOLYGON(((-43.30 -19.80, -43.20 -19.80, -43.20 -19.70, -43.30 -19.70, -43.30 -19.80)))', 4674))"""));
+    }
+
+    @Test
     void extensaoEhCalculadaEmUtm23S() {
         BigDecimal[] valores = jdbc.queryForObject("""
                 SELECT extensao_km, round((ST_Length(ST_Transform(geom, 31983)) / 1000)::numeric, 3)

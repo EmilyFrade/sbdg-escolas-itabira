@@ -1,6 +1,7 @@
 package br.ufop.csi803.sbdg.servico;
 
 import static br.ufop.csi803.sbdg.servico.SqlEspacial.inteiro;
+import static br.ufop.csi803.sbdg.servico.SqlEspacial.PAVIMENTADAS;
 import static br.ufop.csi803.sbdg.servico.SqlEspacial.numero;
 import static br.ufop.csi803.sbdg.servico.SqlEspacial.vazio;
 
@@ -37,9 +38,6 @@ import tools.jackson.databind.JsonNode;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ConsultaService {
-
-    /** Superfícies com pavimento (V3): pavimentada, duplicada e em obras de duplicação. */
-    private static final String PAVIMENTADAS = "('PAV', 'DUP', 'EOD')";
 
     private static final int MAXIMO_MUNICIPIOS = 100;
 
@@ -100,8 +98,8 @@ public class ConsultaService {
         if (vazio(superficie) == null) {
             superficie = null;
         } else {
-            espacial.exigir("SELECT EXISTS (SELECT 1 FROM dominio_superficie WHERE cod_superficie = :superficie)",
-                    p.addValue("superficie", superficie), "superficie", "Esta superfície não existe.");
+            espacial.exigirSuperficie(superficie);
+            p.addValue("superficie", superficie);
             filtro.append("\n          AND r.cod_superficie = :superficie");
         }
 

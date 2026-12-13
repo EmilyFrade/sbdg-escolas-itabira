@@ -1,4 +1,6 @@
--- Carga de teste dos CSV tratados (geometria em EWKT) com \copy.
+-- Carga dos CSV tratados (geometria em EWKT) com \copy.
+-- Opcional: a aplicação já faz esta mesma carga sozinha ao subir com o banco vazio
+-- (CargaInicialService). Use este arquivo só para carregar pelo psql.
 -- Origem: github.com/marcio-paiva/base-geografica-educacao (sql/carga.sql).
 -- As tabelas de dominio sao preenchidas pela migration V3.
 -- Rode depois que o Flyway aplicar as migrations, com as tabelas espaciais vazias:

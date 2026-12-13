@@ -17,6 +17,12 @@ import tools.jackson.databind.json.JsonMapper;
 @RequiredArgsConstructor
 public class SqlEspacial {
 
+    /**
+     * Superfícies com pavimento (V3): pavimentada, duplicada e em obras de duplicação. A
+     * view vw_indicadores_municipio (V5) usa a mesma lista no km pavimentado.
+     */
+    public static final String PAVIMENTADAS = "('PAV', 'DUP', 'EOD')";
+
     private final NamedParameterJdbcTemplate jdbc;
     private final JsonMapper json;
 

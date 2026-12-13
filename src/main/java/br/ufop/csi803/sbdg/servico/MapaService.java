@@ -1,5 +1,6 @@
 package br.ufop.csi803.sbdg.servico;
 
+import static br.ufop.csi803.sbdg.servico.SqlEspacial.PAVIMENTADAS;
 import static br.ufop.csi803.sbdg.servico.SqlEspacial.inteiro;
 import static br.ufop.csi803.sbdg.servico.SqlEspacial.numero;
 import static br.ufop.csi803.sbdg.servico.SqlEspacial.vazio;
@@ -173,7 +174,7 @@ public class MapaService {
                     FROM escola e
                     CROSS JOIN LATERAL (
                         SELECT * FROM trecho_rodoviario t
-                        WHERE t.cod_superficie IN ('PAV', 'DUP', 'EOD')
+                        WHERE t.cod_superficie IN %s
                         ORDER BY e.geom::geography <-> t.geom::geography
                         LIMIT 3
                     ) t
@@ -184,7 +185,7 @@ public class MapaService {
                 )
                 SELECT 'trecho' AS tipo, rodovia, superficie, distancia_m, trecho AS geom FROM perto
                 UNION ALL
-                SELECT 'ligacao', rodovia, superficie, distancia_m, ligacao FROM perto""", p);
+                SELECT 'ligacao', rodovia, superficie, distancia_m, ligacao FROM perto""".formatted(PAVIMENTADAS), p);
     }
 
     public JsonNode municipios() {

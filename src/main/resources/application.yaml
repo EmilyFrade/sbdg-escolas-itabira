@@ -15,3 +15,9 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: validate
+
+# Carga inicial dos CSV tratados quando o banco está vazio (CargaInicialService)
+sbdg:
+  carga:
+    automatica: true
+    pasta: db/seed/dados/tratados

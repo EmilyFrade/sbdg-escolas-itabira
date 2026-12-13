@@ -2,6 +2,32 @@
 
 Sistema de banco de dados geográfico das escolas da Microrregião de Itabira (MG), com municípios, escolas e rodovias. Projeto prático de CSI803 – Banco de Dados Geográficos (UFOP).
 
+## Problema
+
+A Microrregião de Itabira tem 18 municípios e cerca de 620 escolas, muitas delas na zona rural. A secretaria de educação e os municípios precisam responder perguntas que dependem da localização: onde estão as escolas, quais ficam longe de uma rodovia pavimentada, quais atendem um bairro ou uma comunidade, como a oferta se distribui pela área e pela população de cada município e por onde passa cada rodovia. Uma planilha com o endereço das escolas não responde nenhuma delas. É o mesmo tipo de problema da alocação de alunos em escolas públicas por distância (Base de Conhecimento, seção 6.6).
+
+O sistema guarda municípios, escolas e trechos rodoviários num banco geográfico, garante as regras espaciais na gravação e responde essas perguntas com consultas espaciais, exibindo tudo num mapa.
+
+### Requisitos
+
+Funcionais:
+1. Exibir num mapa as escolas, as rodovias e os municípios, com legenda, filtros e os detalhes de cada elemento.
+2. Cadastrar, alterar e excluir escolas e trechos rodoviários, desenhando a geometria no mapa.
+3. Importar escolas e trechos de arquivos CSV ou GeoJSON, com limpeza e validação, antes de gravar.
+4. Consultar:
+   - as escolas a até X km de uma rodovia;
+   - as N escolas mais próximas de um ponto e as escolas num raio;
+   - as escolas longe de rodovia pavimentada;
+   - as escolas contidas num município;
+   - os municípios que uma rodovia atravessa;
+   - os indicadores por município (escolas por área e por população, km de rodovia).
+5. Mostrar o resultado de cada consulta no mapa.
+
+Não funcionais:
+1. Interface web própria; o usuário não acessa o banco pela linha de comando nem pelo SGBD.
+2. Geometrias em SIRGAS 2000 (EPSG:4674); distâncias e áreas em metros.
+3. Regras de integridade espaciais garantidas pelo próprio banco, valendo para qualquer gravação.
+
 ## Tecnologias
 
 - Java 21 e Spring Boot
@@ -25,18 +51,13 @@ O Docker Compose e a aplicação leem esse arquivo.
 # 1. Banco
 docker compose up -d
 
-# 2. Aplicação em http://localhost:8080 (o Flyway cria as tabelas)
+# 2. Aplicação em http://localhost:8080
 ./mvnw spring-boot:run
-
-# 3. Dados de teste, em outro terminal, uma única vez e com as tabelas vazias
-docker compose exec -w /seed db psql -U sbdg -d sbdg -f carga.sql
 ```
 
-A carga deve trazer 18 municípios, 624 escolas e 148 trechos rodoviários. Para conferir:
+Na primeira vez, o Flyway cria as tabelas e a aplicação carrega sozinha os dados tratados de `db/seed/dados/tratados`: 18 municípios, 624 escolas e 148 trechos rodoviários. O log mostra "Carga inicial feita". Ninguém precisa usar o `psql` nem outra ferramenta do banco.
 
-```bash
-docker compose exec db psql -U sbdg -d sbdg -c "SELECT (SELECT count(*) FROM municipio) AS municipios, (SELECT count(*) FROM escola) AS escolas, (SELECT count(*) FROM trecho_rodoviario) AS trechos"
-```
+A carga (`CargaInicialService`) só roda com o banco sem municípios. Ela usa o `COPY` do PostgreSQL numa transação só, com todas as restrições ativas (R4, RT, R9): se uma linha falhar, nada é gravado. A pasta vem de `sbdg.carga.pasta`, no `application.yaml`, e a carga pode ser desligada com `sbdg.carga.automatica=false`. O `db/seed/carga.sql` continua disponível para quem quiser carregar pelo `psql`.
 
 ## Testes
 
@@ -44,11 +65,12 @@ docker compose exec db psql -U sbdg -d sbdg -c "SELECT (SELECT count(*) FROM mun
 
 | Classe | O que confere |
 | --- | --- |
-| `RegrasEspaciaisTest` | Restrições RT (escola e trecho), R9 (`ck_trecho_simples`) e a extensão calculada em UTM 23S |
-| `ImportacaoTest` | Linhas válidas, corrigidas e rejeitadas; números de linha do CSV; `crs` do GeoJSON; R9 na importação; efetivação feita uma vez só |
+| `CargaInicialTest` | Carga inicial com os CSV reais num banco esvaziado (todas as restrições ativas), sem repetir a carga num banco com dados e sem gravar nada sem os arquivos |
+| `RegrasEspaciaisTest` | Restrições RT (escola e trecho), R4 (municípios sobrepostos e vizinhos), R9 (`ck_trecho_simples`) e a extensão calculada em UTM 23S |
+| `ImportacaoTest` | Linhas válidas, corrigidas e rejeitadas; números de linha do CSV; `crs` do GeoJSON; R9 na importação; efetivação feita uma vez só; descartar depois de gravar |
 | `ConsultaTest` | As seis consultas comparadas com a posição conhecida dos dados ou com a força bruta, e a validação dos parâmetros |
-| `ApiErrosTest` | Formato `{mensagem, erros}` para paginação inválida, domínio inexistente e parâmetro inválido |
-| `MapaTest` | Filtros das camadas, deslocamento sem mudar a geometria, simplificação sem perder trechos, recorte pela área visível, rodovia mais próxima e consulta de raio comparadas com a força bruta |
+| `ApiErrosTest` | Formato `{mensagem, erros}` para paginação inválida, domínio inexistente, parâmetro inválido e regra espacial violada (R9 volta 400 no campo `geom`) |
+| `MapaTest` | Filtros das camadas, busca por nome sem acentos e sem curingas (no mapa e no cadastro), deslocamento sem mudar a geometria, simplificação sem perder trechos, recorte pela área visível, rodovia mais próxima e consulta de raio comparadas com a força bruta |
 
 Para recomeçar do zero, `docker compose down -v` apaga o banco com todos os dados. Depois, repita os passos acima.
 
@@ -82,7 +104,7 @@ classDiagram
         codigo
         jurisdicao
         superficie
-        extensao_km (derivada)
+        extensao_km «derivada»
     }
     Escola "0..*" --> "1" Municipio : contido em (RT)
     Trecho "0..*" --> "1" Municipio : contido em (RT)
@@ -102,9 +124,10 @@ As tabelas de domínio (dependência, situação, jurisdição e superfície) s�
 | Tabela | Restrição | Onde é garantida |
 | --- | --- | --- |
 | `municipio` | R10/R11, polígono válido | `CHECK (ST_IsValid(geom))` (`ck_municipio_geom`) |
-| `municipio` | R4, subdivisão planar: os municípios não se sobrepõem | Base fixa do IBGE, que o sistema não edita (sem rota de gravação). Conferida no banco: nenhum par de municípios tem interseção de área (`ST_Relate(a, b, '2********')`) |
+| `municipio` | R4, subdivisão planar: os municípios não se sobrepõem | Trigger `trg_r4_municipio_subdivisao` (V7), que rejeita o município que divide área com outro (`ST_Relate(a, b, '2********')`); vizinhos que só se tocam na divisa são aceitos. A cobertura total não é conferida, porque o banco não guarda o polígono da microrregião |
 | `escola` | Ponto válido e não vazio | `ck_escola_geom` |
 | `escola` | RT "contido em" município (o ponto pode estar na divisa) | Trigger `trg_rt_escola_municipio` com `ST_CoveredBy` (V4); o município é derivado da geometria |
+| `trecho_rodoviario` | Linha válida e não vazia | `ck_trecho_geom` |
 | `trecho_rodoviario` | R9, linha simples | `CHECK (ST_IsSimple(geom))` (`ck_trecho_simples`, V4) |
 | `trecho_rodoviario` | RT "contido em" um único município, com 1 m de tolerância | Trigger `trg_rt_trecho_municipio` com `ST_CoveredBy` em UTM 23S (V4) |
 | `trecho_rodoviario` | Extensão derivada da geometria | Trigger `trg_trecho_extensao` (V2), em UTM 23S |
@@ -177,10 +200,10 @@ Ficam em `src/main/resources/static`: mapa interativo (a tela inicial), escolas,
 
 ## Importação de dados
 
-A tela de importação carrega escolas e trechos rodoviários a partir de um arquivo CSV ou GeoJSON. Os municípios são a base fixa da validação e entram só pela carga inicial. O processo tem três passos:
+A tela de importação carrega escolas e trechos rodoviários a partir de um arquivo CSV ou GeoJSON. Os municípios são a base fixa da validação e entram só pela carga inicial, que a aplicação faz sozinha. O processo tem três passos:
 
 1. **Carga:** o arquivo vai para uma área intermediária (`importacao_item`), sem tocar nas tabelas finais.
-2. **Limpeza e validação**, feitas no PostGIS pela função `fn_tratar_importacao` (migration V4):
+2. **Limpeza e validação**, feitas no PostGIS pela função `fn_tratar_importacao` (criada na V4; a versão em uso é a da V6, com as mensagens em português):
    - lê a geometria em WKT, EWKT, GeoJSON ou latitude e longitude;
    - remove Z/M (`ST_Force2D`), reprojeta para EPSG:4674 (`ST_Transform`), corrige geometrias inválidas (`ST_MakeValid`) e remove vértices repetidos;
    - recusa trecho com autointerseção (R9) e geometria fora da microrregião ou, no caso do trecho, que não fique inteira num único município (RT "contido em");

@@ -66,7 +66,7 @@ public class EscolaService {
 
     private void preencher(Escola escola, EscolaRequisicao dados) {
         Point ponto = GeoJson.lerPonto(dados.geom());
-        Integer codIbge = municipios.buscarCodigoPorPonto(ponto)
+        Integer codIbge = municipios.buscarCodigoPorPonto(ponto.toText())
                 .orElseThrow(() -> ErroNegocio.campo("geom", "O ponto está fora dos municípios cadastrados."));
 
         escola.setGeom(ponto);

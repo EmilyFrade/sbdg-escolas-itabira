@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Importação de dados</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="">
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <main>
+    <!-- Envio de um arquivo, histórico e metadados das fontes -->
+    <section id="inicio" hidden>
+      <div class="topo"><h1>Importação de dados</h1></div>
+
+      <div class="duas-colunas">
+        <form id="formulario" class="painel" novalidate>
+          <h2>Enviar arquivo</h2>
+          <div class="campos">
+            <label>Camada
+              <select name="camada">
+                <option value="escola">Escolas (pontos)</option>
+                <option value="trecho">Trechos rodoviários (linhas)</option>
+              </select>
+              <span class="erro" data-campo="camada"></span>
+            </label>
+            <label>Sistema de referência de origem
+              <select name="srid">
+                <option value="4674">EPSG:4674 – SIRGAS 2000 (graus)</option>
+                <option value="4326">EPSG:4326 – WGS 84 / GPS (graus)</option>
+                <option value="31983">EPSG:31983 – SIRGAS 2000 / UTM 23S (metros)</option>
+                <option value="29193">EPSG:29193 – SAD69 / UTM 23S (metros)</option>
+                <option value="4618">EPSG:4618 – SAD69 (graus)</option>
+              </select>
+              <span class="erro" data-campo="srid"></span>
+            </label>
+            <label class="largo">Fonte dos dados (opcional)
+              <input name="fonte" maxlength="200" placeholder="Ex.: INEP, Censo Escolar 2025">
+              <span class="erro" data-campo="fonte"></span>
+            </label>
+            <label class="largo">Arquivo CSV ou GeoJSON
+              <input type="file" name="arquivo" accept=".csv,.txt,.geojson,.json">
+              <span class="erro" data-campo="arquivo"></span>
+            </label>
+          </div>
+          <details class="dica">
+            <summary>Formato esperado</summary>
+            <p><strong>CSV</strong> separado por vírgula ou ponto e vírgula, com cabeçalho. A geometria vai numa coluna <code>geom</code> em WKT ou EWKT
+              (<code>SRID=4674;POINT (-43.48 -19.95)</code>) ou, para escolas, nas colunas <code>latitude</code> e <code>longitude</code>.
+              <strong>GeoJSON</strong>: FeatureCollection com os atributos em <code>properties</code>.</p>
+            <p><strong>Escolas:</strong> cod_inep, nome, cod_dependencia, cod_situacao, localizacao, endereco, bairro, cep.<br>
+              <strong>Trechos:</strong> id_trecho (opcional), codigo, codigo_snv, tipo_trecho, local_inicial, local_final, cod_jurisdicao, cod_superficie.</p>
+            <p>O SRID escolhido vale para geometrias sem SRID próprio. Um registro com chave já cadastrada (código INEP ou id do trecho) é atualizado.</p>
+          </details>
+          <div class="botoes">
+            <button type="submit" class="primario">Enviar e validar</button>
+          </div>
+        </form>
+
+        <div class="painel">
+          <h2>Fontes dos dados</h2>
+          <p class="dica">Metadados de cada camada: origem, sistema de referência, escala e tratamentos.</p>
+          <div id="fontes"></div>
+        </div>
+      </div>
+
+      <div class="painel tabela espaco">
+        <h2>Importações anteriores</h2>
+        <table>
+          <thead><tr>
+            <th>Nº</th>
+            <th>Enviada em</th>
+            <th>Camada</th>
+            <th>Arquivo</th>
+            <th>Situação</th>
+            <th class="numero">Linhas</th>
+            <th class="numero">Aceitas</th>
+            <th class="numero">Rejeitadas</th>
+            <th></th>
+          </tr></thead>
+          <tbody id="historico"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Relatório de uma importação -->
+    <section id="detalhe" hidden>
+      <div class="topo">
+        <h1 id="titulo">Importação</h1>
+        <div class="botoes sem-margem">
+          <button type="button" id="descartar" class="perigo" hidden>Descartar</button>
+          <button type="button" id="efetivar" class="primario" hidden>Gravar linhas aceitas</button>
+          <a class="botao" href="importacao.html">Voltar</a>
+        </div>
+      </div>
+      <p id="descricao" class="dica"></p>
+      <div id="resumo" class="resumo"></div>
+
+      <div class="relatorio espaco">
+        <div class="painel">
+          <form id="filtros" class="filtros">
+            <label>Situação
+              <select name="situacao">
+                <option value="">Todas</option>
+                <option value="rejeitado">Rejeitadas</option>
+                <option value="corrigido">Corrigidas</option>
+                <option value="valido">Válidas</option>
+              </select>
+            </label>
+          </form>
+          <div class="tabela">
+            <table>
+              <thead><tr>
+                <th>Linha</th>
+                <th>Registro</th>
+                <th>Situação</th>
+                <th>Detalhes</th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <div id="paginacao" class="paginacao"></div>
+        </div>
+        <div class="painel">
+          <p class="dica">Clique numa linha da tabela para localizá-la no mapa.</p>
+          <div id="mapa" class="mapa"></div>
+          <p class="legenda">
+            <span><i style="background: var(--valido)"></i>Válida</span>
+            <span><i style="background: var(--corrigido)"></i>Corrigida</span>
+            <span><i style="background: var(--perigo)"></i>Rejeitada</span>
+          </p>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin=""></script>
+  <script src="js/comum.js"></script>
+  <script src="js/importacao.js"></script>
+</body>
+</html>

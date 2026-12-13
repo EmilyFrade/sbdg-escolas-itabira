@@ -7,9 +7,12 @@
   --primaria: #14624b;
   --primaria-escura: #0e4a38;
   --perigo: #a92b2b;
+  --valido: #2f8f46;
+  --corrigido: #d08a12;
 }
 
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 
 body {
   margin: 0;
@@ -116,3 +119,43 @@ dialog .botoes { justify-content: flex-end; }
   background: var(--primaria-escura);
 }
 #aviso.falha { background: var(--perigo); }
+
+/* Importação de dados */
+.painel h2 { font-size: 1.1rem; margin: 0 0 12px; }
+.duas-colunas { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
+.espaco { margin-top: 16px; }
+.relatorio { display: grid; grid-template-columns: 7fr 5fr; gap: 16px; align-items: start; }
+.relatorio .mapa { position: sticky; top: 16px; }
+.botoes.sem-margem { margin-top: 0; }
+input[type=file] { padding: 6px; }
+details.dica summary { cursor: pointer; font-weight: 600; }
+details.dica p { margin: 6px 0; }
+.fonte { border-top: 1px solid var(--borda); padding: 8px 0; }
+.fonte summary { cursor: pointer; font-weight: 600; }
+.fonte dl { display: grid; grid-template-columns: max-content 1fr; gap: 4px 12px; margin: 8px 0 0; font-size: .9rem; }
+.fonte dt { color: var(--suave); }
+.fonte dd { margin: 0; }
+.resumo { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; }
+.cartao { background: var(--painel); border: 1px solid var(--borda); border-left: 5px solid var(--suave); border-radius: 8px; padding: 10px 14px; }
+.cartao strong { display: block; font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.cartao span { color: var(--suave); font-size: .9rem; }
+.cartao.valido { border-left-color: var(--valido); }
+.cartao.corrigido { border-left-color: var(--corrigido); }
+.cartao.rejeitado { border-left-color: var(--perigo); }
+.selo { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: .8rem; font-weight: 600; background: var(--fundo); white-space: nowrap; }
+.selo.valido, .selo.efetivada { background: #dcefe1; color: #1d5e2d; }
+.selo.corrigido, .selo.pendente { background: #f8ebd3; color: #7a4f05; }
+.selo.rejeitado, .selo.descartada { background: #f5dddd; color: var(--perigo); }
+.detalhes { margin: 0; padding-left: 18px; font-size: .88rem; }
+.detalhes .falha { color: var(--perigo); }
+.bloco { display: block; margin: 2px 0 0; font-size: .82rem; }
+tr.clicavel { cursor: pointer; }
+.legenda { display: flex; flex-wrap: wrap; gap: 16px; margin: 10px 0 0; font-size: .9rem; }
+.legenda i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+@media (max-width: 800px) {
+  .duas-colunas { grid-template-columns: 1fr; }
+}
+@media (max-width: 1000px) {
+  .relatorio { grid-template-columns: 1fr; }
+  .relatorio .mapa { position: static; }
+}

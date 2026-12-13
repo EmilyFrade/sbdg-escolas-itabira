@@ -1,0 +1,23 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    { "type": "Feature",
+      "properties": { "codigo": "MG-EX1", "tipo_trecho": "Eixo Principal", "local_inicial": "EXEMPLO VALIDO A", "local_final": "EXEMPLO VALIDO B", "cod_jurisdicao": "E", "cod_superficie": "PAV" },
+      "geometry": { "type": "LineString", "coordinates": [[-43.300, -19.600], [-43.290, -19.595], [-43.280, -19.590]] } },
+    { "type": "Feature",
+      "properties": { "codigo": "MG-EX2", "local_inicial": "TRACADO QUE SE CRUZA", "cod_jurisdicao": "E", "cod_superficie": "PAV" },
+      "geometry": { "type": "LineString", "coordinates": [[-43.300, -19.600], [-43.280, -19.580], [-43.280, -19.600], [-43.300, -19.580]] } },
+    { "type": "Feature",
+      "properties": { "codigo": "MG-EX3", "local_inicial": "ITABIRA", "local_final": "JOAO MONLEVADE", "cod_jurisdicao": "E", "cod_superficie": "PAV" },
+      "geometry": { "type": "LineString", "coordinates": [[-43.300, -19.600], [-43.164, -19.839]] } },
+    { "type": "Feature",
+      "properties": { "codigo": "MG-EX4", "local_inicial": "SUPERFICIE INVALIDA", "cod_jurisdicao": "E", "cod_superficie": "XYZ" },
+      "geometry": { "type": "LineString", "coordinates": [[-43.300, -19.610], [-43.290, -19.610], [-43.280, -19.605]] } },
+    { "type": "Feature",
+      "properties": { "codigo": "mg-ex5", "local_inicial": "VERTICE REPETIDO", "cod_jurisdicao": "e", "cod_superficie": "pav", "extensao_km": 9.9 },
+      "geometry": { "type": "LineString", "coordinates": [[-43.310, -19.600], [-43.310, -19.600], [-43.305, -19.595]] } },
+    { "type": "Feature",
+      "properties": { "codigo": "MG-EX6", "local_inicial": "GEOMETRIA DE PONTO", "cod_jurisdicao": "E", "cod_superficie": "PAV" },
+      "geometry": { "type": "Point", "coordinates": [-43.300, -19.600] } }
+  ]
+}

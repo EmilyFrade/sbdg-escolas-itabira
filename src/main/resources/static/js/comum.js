@@ -3,6 +3,7 @@ const MENU = [
   ['escolas.html', 'Escolas'],
   ['trechos.html', 'Trechos rodoviários'],
   ['municipios.html', 'Municípios'],
+  ['importacao.html', 'Importação'],
 ];
 
 function el(tag, props = {}, ...filhos) {
@@ -28,8 +29,9 @@ async function api(metodo, url, corpo) {
   try {
     resposta = await fetch('/api' + url, {
       method: metodo,
-      headers: corpo ? { 'Content-Type': 'application/json' } : {},
-      body: corpo ? JSON.stringify(corpo) : undefined,
+      // FormData (envio de arquivo) vai como multipart; o resto, como JSON
+      headers: corpo && !(corpo instanceof FormData) ? { 'Content-Type': 'application/json' } : {},
+      body: corpo instanceof FormData ? corpo : corpo ? JSON.stringify(corpo) : undefined,
     });
   } catch {
     throw { mensagem: 'Não foi possível falar com o servidor.', erros: {} };
@@ -86,10 +88,10 @@ async function carregarMunicipios(select) {
   preencherSelect(select, municipios.map((m) => ({ codigo: m.codIbge, descricao: m.nome })), 'Todos');
 }
 
-function montarListagem(rota, montarLinha) {
-  const filtros = document.getElementById('filtros');
-  const corpo = document.querySelector('tbody');
-  const rodape = document.getElementById('paginacao');
+function montarListagem(rota, montarLinha, raiz = document) {
+  const filtros = raiz.querySelector('#filtros');
+  const corpo = raiz.querySelector('tbody');
+  const rodape = raiz.querySelector('#paginacao');
   let pagina = 0;
   let pedido = 0;
 
@@ -114,7 +116,7 @@ function montarListagem(rota, montarLinha) {
     }
     corpo.replaceChildren(...dados.content.map(montarLinha));
     if (!totalElements) {
-      const colunas = document.querySelectorAll('thead th').length;
+      const colunas = raiz.querySelectorAll('thead th').length;
       corpo.append(el('tr', {}, el('td', { colSpan: colunas }, 'Nenhum registro encontrado.')));
     }
     const mudar = (passo) => () => { pagina += passo; carregar(); };

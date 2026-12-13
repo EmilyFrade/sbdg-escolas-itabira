@@ -71,8 +71,10 @@ public class EscolaService {
 
         escola.setGeom(ponto);
         escola.setMunicipio(municipios.getReferenceById(codIbge));
-        escola.setDependencia(dependencias.getReferenceById(dados.codDependencia()));
-        escola.setSituacao(situacoes.getReferenceById(dados.codSituacao()));
+        escola.setDependencia(dependencias.findById(dados.codDependencia())
+                .orElseThrow(() -> ErroNegocio.campo("codDependencia", "Esta dependência administrativa não existe.")));
+        escola.setSituacao(situacoes.findById(dados.codSituacao())
+                .orElseThrow(() -> ErroNegocio.campo("codSituacao", "Esta situação de funcionamento não existe.")));
         escola.setNome(Textos.limpar(dados.nome()));
         escola.setLocalizacao(dados.localizacao());
         escola.setEndereco(Textos.limpar(dados.endereco()));

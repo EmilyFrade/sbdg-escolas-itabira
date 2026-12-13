@@ -1,6 +1,9 @@
 package br.ufop.csi803.sbdg.web;
 
 import br.ufop.csi803.sbdg.servico.ImportacaoService;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.PositiveOrZero;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
@@ -20,8 +23,6 @@ import org.springframework.web.multipart.MultipartFile;
 @RequestMapping("/api")
 @RequiredArgsConstructor
 public class ImportacaoController {
-
-    private static final int MAXIMO_POR_PAGINA = 100;
 
     private final ImportacaoService servico;
 
@@ -49,9 +50,10 @@ public class ImportacaoController {
     PagedModel<ImportacaoItem> itens(
             @PathVariable Integer id,
             @RequestParam(required = false) String situacao,
-            @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size) {
-        PageRequest pagina = PageRequest.of(Math.max(page, 0), Math.clamp(size, 1, MAXIMO_POR_PAGINA));
+            @RequestParam(defaultValue = "0") @PositiveOrZero(message = "A página não pode ser negativa.") int page,
+            @RequestParam(defaultValue = "20") @Positive(message = "Use pelo menos 1 registro por página.")
+            @Max(value = 100, message = "Use no máximo 100 registros por página.") int size) {
+        PageRequest pagina = PageRequest.of(page, size);
         return new PagedModel<>(servico.listarItens(id, situacao, pagina));
     }
 

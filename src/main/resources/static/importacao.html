@@ -47,7 +47,8 @@
             <summary>Formato esperado</summary>
             <p><strong>CSV</strong> separado por vírgula ou ponto e vírgula, com cabeçalho. A geometria vai numa coluna <code>geom</code> em WKT ou EWKT
               (<code>SRID=4674;POINT (-43.48 -19.95)</code>) ou, para escolas, nas colunas <code>latitude</code> e <code>longitude</code>.
-              <strong>GeoJSON</strong>: FeatureCollection com os atributos em <code>properties</code>.</p>
+              <strong>GeoJSON</strong>: FeatureCollection com os atributos em <code>properties</code>. Pela RFC 7946 o GeoJSON vem em WGS 84
+              (EPSG:4326), que a tela escolhe ao selecionar um arquivo .geojson; um membro <code>crs</code> no arquivo vale mais que o SRID escolhido.</p>
             <p><strong>Escolas:</strong> cod_inep, nome, cod_dependencia, cod_situacao, localizacao, endereco, bairro, cep.<br>
               <strong>Trechos:</strong> id_trecho (opcional), codigo, codigo_snv, tipo_trecho, local_inicial, local_final, cod_jurisdicao, cod_superficie.</p>
             <p>O SRID escolhido vale para geometrias sem SRID próprio. Um registro com chave já cadastrada (código INEP ou id do trecho) é atualizado.</p>

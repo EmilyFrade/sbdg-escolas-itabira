@@ -152,10 +152,30 @@ details.dica p { margin: 6px 0; }
 tr.clicavel { cursor: pointer; }
 .legenda { display: flex; flex-wrap: wrap; gap: 16px; margin: 10px 0 0; font-size: .9rem; }
 .legenda i { display: inline-block; width: 12px; height: 12px; border-radius: 50%; margin-right: 6px; vertical-align: -1px; }
+
+/* Consultas espaciais */
+.abas { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px; }
+.abas button { text-align: left; padding: 8px 12px; line-height: 1.25; }
+.abas button small { display: block; color: var(--suave); font-size: .75rem; text-transform: uppercase; letter-spacing: .03em; }
+.abas button[aria-selected=true] { border-color: var(--primaria); box-shadow: inset 0 -3px 0 var(--primaria); font-weight: 600; }
+.campos.tres { grid-template-columns: repeat(3, 1fr); }
+select[multiple] { padding: 4px; }
+th.ordenavel { cursor: pointer; user-select: none; }
+th.ordenavel:hover { color: var(--texto); }
+.relatorio.consultas { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+.mapa-lateral { position: sticky; top: 16px; }
+.legenda i.quadrado { border-radius: 2px; }
+.legenda i.linha { width: 22px; height: 0; border-radius: 0; border-width: 2px 0 0 !important; vertical-align: 3px; }
+.legenda strong { flex-basis: 100%; }
+details.sql summary { cursor: pointer; font-weight: 600; }
+details.sql pre { overflow-x: auto; background: var(--fundo); border-radius: 6px; padding: 12px; font-size: .82rem; }
+@media (max-width: 800px) {
+  .campos.tres { grid-template-columns: 1fr; }
+}
 @media (max-width: 800px) {
   .duas-colunas { grid-template-columns: 1fr; }
 }
 @media (max-width: 1000px) {
-  .relatorio { grid-template-columns: 1fr; }
-  .relatorio .mapa { position: static; }
+  .relatorio, .relatorio.consultas { grid-template-columns: 1fr; }
+  .relatorio .mapa, .mapa-lateral { position: static; }
 }

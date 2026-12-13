@@ -65,8 +65,10 @@ public class TrechoService {
 
         trecho.setGeom(linha);
         trecho.setMunicipio(municipios.getReferenceById(codIbge));
-        trecho.setJurisdicao(jurisdicoes.getReferenceById(dados.codJurisdicao()));
-        trecho.setSuperficie(superficies.getReferenceById(dados.codSuperficie()));
+        trecho.setJurisdicao(jurisdicoes.findById(dados.codJurisdicao())
+                .orElseThrow(() -> ErroNegocio.campo("codJurisdicao", "Esta jurisdição não existe.")));
+        trecho.setSuperficie(superficies.findById(dados.codSuperficie())
+                .orElseThrow(() -> ErroNegocio.campo("codSuperficie", "Esta superfície não existe.")));
         trecho.setCodigo(Textos.limpar(dados.codigo()));
         trecho.setCodigoSnv(Textos.limpar(dados.codigoSnv()));
         trecho.setTipoTrecho(Textos.limpar(dados.tipoTrecho()));

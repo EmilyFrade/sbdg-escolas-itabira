@@ -4,6 +4,7 @@ const MENU = [
   ['trechos.html', 'Trechos rodoviários'],
   ['municipios.html', 'Municípios'],
   ['importacao.html', 'Importação'],
+  ['consultas.html', 'Consultas espaciais'],
 ];
 
 function el(tag, props = {}, ...filhos) {

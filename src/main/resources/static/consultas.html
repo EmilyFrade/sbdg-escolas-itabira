@@ -1,0 +1,185 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Consultas espaciais</title>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha384-sHL9NAb7lN7rfvG5lfHpm643Xkcjzp4jFvuavGOndn6pjVqS6ny56CAt3nsEVT4H" crossorigin="">
+  <link rel="stylesheet" href="css/estilo.css">
+</head>
+<body>
+  <main>
+    <div class="topo"><h1>Consultas espaciais</h1></div>
+
+    <nav class="abas" role="tablist" aria-label="Consultas">
+      <button type="button" role="tab" data-alvo="distancia-rodovia"><small>Distância</small>Perto de rodovias</button>
+      <button type="button" role="tab" data-alvo="proximas"><small>Distância</small>Mais próximas de um ponto</button>
+      <button type="button" role="tab" data-alvo="isoladas"><small>Distância</small>Longe de rodovia pavimentada</button>
+      <button type="button" role="tab" data-alvo="contencao"><small>Contenção</small>Escolas de um município</button>
+      <button type="button" role="tab" data-alvo="intersecao"><small>Interseção</small>Municípios de uma rodovia</button>
+      <button type="button" role="tab" data-alvo="indicadores"><small>Agregação por área</small>Indicadores por município</button>
+    </nav>
+
+    <div class="relatorio consultas espaco">
+      <div>
+        <div class="painel">
+          <!-- 1. Distância: ST_DWithin -->
+          <form class="consulta" data-rota="distancia-rodovia" novalidate hidden>
+            <div class="campos tres">
+              <label>Rodovia
+                <select name="rodovia" class="rodovias"><option value="">Todas</option></select>
+                <span class="erro" data-campo="rodovia"></span>
+              </label>
+              <label>Superfície
+                <select name="superficie" id="superficies"><option value="">Todas</option></select>
+                <span class="erro" data-campo="superficie"></span>
+              </label>
+              <label>Raio (km)
+                <input name="raio" type="number" min="0.05" max="50" step="0.1" value="2">
+                <span class="erro" data-campo="raio"></span>
+              </label>
+            </div>
+            <div class="botoes"><button type="submit" class="primario">Consultar</button></div>
+          </form>
+
+          <!-- 2. Distância: k-NN -->
+          <form class="consulta" data-rota="proximas" novalidate hidden>
+            <p class="dica">Clique no mapa para escolher o ponto.</p>
+            <div class="campos">
+              <label>Longitude
+                <input name="lon" type="number" step="any" value="-43.2269">
+                <span class="erro" data-campo="lon"></span>
+              </label>
+              <label>Latitude
+                <input name="lat" type="number" step="any" value="-19.6191">
+                <span class="erro" data-campo="lat"></span>
+              </label>
+              <label>Quantidade
+                <input name="quantidade" type="number" min="1" max="50" step="1" value="5">
+                <span class="erro" data-campo="quantidade"></span>
+              </label>
+              <label>Dependência
+                <select name="dependencia" class="dependencias"><option value="">Todas</option></select>
+                <span class="erro" data-campo="dependencia"></span>
+              </label>
+            </div>
+            <div class="botoes"><button type="submit" class="primario">Consultar</button></div>
+          </form>
+
+          <!-- 3. Distância: k-NN ponto × linha -->
+          <form class="consulta" data-rota="isoladas" novalidate hidden>
+            <div class="campos">
+              <label>Distância mínima (km)
+                <input name="distancia" type="number" min="0" max="50" step="0.5" value="5">
+                <span class="erro" data-campo="distancia"></span>
+              </label>
+              <label>Escolas
+                <select name="rurais">
+                  <option value="true">Só as rurais</option>
+                  <option value="false">Todas</option>
+                </select>
+              </label>
+            </div>
+            <div class="botoes"><button type="submit" class="primario">Consultar</button></div>
+          </form>
+
+          <!-- 4. Contenção -->
+          <form class="consulta" data-rota="contencao" novalidate hidden>
+            <div class="campos tres">
+              <label>Município
+                <select name="municipio" class="municipios"></select>
+                <span class="erro" data-campo="municipio"></span>
+              </label>
+              <label>Predicado
+                <select name="predicado">
+                  <option value="coveredby">ST_CoveredBy(escola, município)</option>
+                  <option value="within">ST_Within(escola, município)</option>
+                  <option value="contains">ST_Contains(município, escola)</option>
+                </select>
+                <span class="erro" data-campo="predicado"></span>
+              </label>
+              <label>Dependência
+                <select name="dependencia" class="dependencias"><option value="">Todas</option></select>
+                <span class="erro" data-campo="dependencia"></span>
+              </label>
+            </div>
+            <div class="botoes"><button type="submit" class="primario">Consultar</button></div>
+          </form>
+
+          <!-- 5. Interseção -->
+          <form class="consulta" data-rota="intersecao" novalidate hidden>
+            <div class="campos">
+              <label>Rodovia
+                <select name="rodovia" class="rodovias"></select>
+                <span class="erro" data-campo="rodovia"></span>
+              </label>
+              <label>Predicado
+                <select name="predicado">
+                  <option value="intersects">ST_Intersects – intercepta</option>
+                  <option value="crosses">ST_Crosses – cruza</option>
+                  <option value="touches">ST_Touches – toca</option>
+                </select>
+                <span class="erro" data-campo="predicado"></span>
+              </label>
+            </div>
+            <p class="dica">Os trechos foram cortados no limite de cada município. Uma rodovia que fica inteira dentro de um município, como a BR-120, intercepta-o mas não o cruza.</p>
+            <div class="botoes"><button type="submit" class="primario">Consultar</button></div>
+          </form>
+
+          <!-- 6. Agregação por área -->
+          <form class="consulta" data-rota="indicadores" novalidate hidden>
+            <div class="campos">
+              <label>Colorir o mapa por
+                <select name="variavel" data-local>
+                  <option value="escolas_100km2">Escolas por 100 km²</option>
+                  <option value="escolas_10mil_hab">Escolas por 10 mil habitantes</option>
+                  <option value="escolas">Número de escolas</option>
+                  <option value="km_rodovia">Km de rodovia</option>
+                </select>
+              </label>
+              <label>Unir municípios (ST_Union)
+                <select name="municipios" class="municipios" multiple size="5"></select>
+                <span class="erro" data-campo="municipio"></span>
+              </label>
+            </div>
+            <p class="dica">Selecione municípios na lista (Ctrl + clique) ou clique neles no mapa para incluí-los ou retirá-los da região unida.</p>
+            <div class="botoes">
+              <button type="submit" class="primario">Consultar</button>
+              <button type="button" id="limpar-selecao">Limpar seleção</button>
+            </div>
+          </form>
+        </div>
+
+        <div id="saida" class="espaco" hidden>
+          <div class="painel">
+            <h2 id="titulo"></h2>
+            <p class="dica"><strong id="tecnica"></strong><br>Base de Conhecimento: <span id="base"></span></p>
+            <div id="resumo" class="resumo"></div>
+          </div>
+          <div class="painel tabela espaco">
+            <table id="resultado">
+              <thead><tr></tr></thead>
+              <tbody></tbody>
+            </table>
+          </div>
+          <details class="painel espaco sql">
+            <summary>SQL executado</summary>
+            <pre id="sql"></pre>
+            <p class="dica">Parâmetros: <code id="parametros"></code></p>
+          </details>
+        </div>
+      </div>
+
+      <div class="painel mapa-lateral">
+        <p class="dica">Clique numa linha da tabela para localizá-la no mapa.</p>
+        <div id="mapa" class="mapa"></div>
+        <div id="legenda" class="legenda"></div>
+      </div>
+    </div>
+  </main>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha384-cxOPjt7s7Iz04uaHJceBmS+qpjv2JkIHNVcuOrM+YHwZOmJGBXI00mdUXEq65HTH" crossorigin=""></script>
+  <script src="js/comum.js"></script>
+  <script src="js/consultas.js"></script>
+</body>
+</html>

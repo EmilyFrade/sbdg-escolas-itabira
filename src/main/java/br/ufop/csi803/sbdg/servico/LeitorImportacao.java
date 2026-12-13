@@ -13,6 +13,8 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
@@ -36,19 +38,28 @@ final class LeitorImportacao {
     record Linha(int numero, Map<String, String> dados, String geometria) {
     }
 
+    /** Linhas lidas e, no GeoJSON, o SRID declarado no membro crs (null se não houver). */
+    record Arquivo(List<Linha> linhas, Integer sridDeclarado) {
+    }
+
+    /** Registro do CSV e a linha física do arquivo em que ele começa. */
+    private record Registro(int linha, List<String> campos) {
+    }
+
     private LeitorImportacao() {
     }
 
-    static List<Linha> ler(String formato, byte[] conteudo, JsonMapper json) {
+    static Arquivo ler(String formato, byte[] conteudo, JsonMapper json) {
         String texto = decodificar(conteudo);
-        List<Linha> linhas = "geojson".equals(formato) ? lerGeoJson(texto, json) : lerCsv(texto);
+        Arquivo arquivo = "geojson".equals(formato) ? lerGeoJson(texto, json) : new Arquivo(lerCsv(texto), null);
+        List<Linha> linhas = arquivo.linhas();
         if (linhas.isEmpty()) {
             throw erro("O arquivo não tem nenhuma linha de dados.");
         }
         if (linhas.size() > MAXIMO_LINHAS) {
             throw erro("O arquivo tem mais de " + MAXIMO_LINHAS + " linhas. Divida-o em partes menores.");
         }
-        return linhas;
+        return arquivo;
     }
 
     /** UTF-8 quando possível; senão Windows-1252, comum em CSV salvo pelo Excel. */
@@ -69,11 +80,11 @@ final class LeitorImportacao {
 
     private static List<Linha> lerCsv(String texto) {
         char separador = escolherSeparador(texto);
-        List<List<String>> registros = separarCsv(texto, separador);
+        List<Registro> registros = separarCsv(texto, separador);
         if (registros.isEmpty()) {
             throw erro("O arquivo está vazio.");
         }
-        List<String> cabecalho = registros.getFirst().stream().map(LeitorImportacao::normalizarColuna).toList();
+        List<String> cabecalho = registros.getFirst().campos().stream().map(LeitorImportacao::normalizarColuna).toList();
         int colunaGeometria = -1;
         for (int i = 0; i < cabecalho.size(); i++) {
             if (COLUNAS_GEOMETRIA.contains(cabecalho.get(i))) {
@@ -87,7 +98,7 @@ final class LeitorImportacao {
 
         List<Linha> linhas = new ArrayList<>();
         for (int r = 1; r < registros.size(); r++) {
-            List<String> valores = registros.get(r);
+            List<String> valores = registros.get(r).campos();
             if (valores.stream().allMatch(String::isBlank)) {
                 continue;
             }
@@ -100,7 +111,7 @@ final class LeitorImportacao {
                     dados.put(cabecalho.get(i), valores.get(i));
                 }
             }
-            linhas.add(new Linha(r + 1, dados, geometria));
+            linhas.add(new Linha(registros.get(r).linha(), dados, geometria));
         }
         return linhas;
     }
@@ -114,12 +125,18 @@ final class LeitorImportacao {
         return pontosEVirgulas > virgulas ? ';' : ',';
     }
 
-    /** CSV conforme a RFC 4180: campos entre aspas podem ter separador, aspas duplicadas e quebras de linha. */
-    private static List<List<String>> separarCsv(String texto, char separador) {
-        List<List<String>> registros = new ArrayList<>();
+    /**
+     * CSV conforme a RFC 4180: campos entre aspas podem ter separador, aspas duplicadas e
+     * quebras de linha. Cada registro guarda a linha física em que começa, que é a
+     * mostrada no relatório.
+     */
+    private static List<Registro> separarCsv(String texto, char separador) {
+        List<Registro> registros = new ArrayList<>();
         List<String> atual = new ArrayList<>();
         StringBuilder campo = new StringBuilder();
         boolean entreAspas = false;
+        int linhaFisica = 1;
+        int inicio = 1;
         for (int i = 0; i < texto.length(); i++) {
             char c = texto.charAt(i);
             if (entreAspas) {
@@ -129,6 +146,9 @@ final class LeitorImportacao {
                 } else if (c == '"') {
                     entreAspas = false;
                 } else {
+                    if (c == '\n' || (c == '\r' && (i + 1 >= texto.length() || texto.charAt(i + 1) != '\n'))) {
+                        linhaFisica++;
+                    }
                     campo.append(c);
                 }
             } else if (c == '"') {
@@ -142,8 +162,9 @@ final class LeitorImportacao {
                 }
                 atual.add(campo.toString());
                 campo.setLength(0);
-                registros.add(atual);
+                registros.add(new Registro(inicio, atual));
                 atual = new ArrayList<>();
+                inicio = ++linhaFisica;
             } else {
                 campo.append(c);
             }
@@ -153,14 +174,14 @@ final class LeitorImportacao {
         }
         if (!campo.isEmpty() || !atual.isEmpty()) {
             atual.add(campo.toString());
-            registros.add(atual);
+            registros.add(new Registro(inicio, atual));
         }
         return registros;
     }
 
     // ------------------------------------------------------------ GeoJSON
 
-    private static List<Linha> lerGeoJson(String texto, JsonMapper json) {
+    private static Arquivo lerGeoJson(String texto, JsonMapper json) {
         JsonNode raiz;
         try {
             raiz = json.readTree(texto);
@@ -190,7 +211,28 @@ final class LeitorImportacao {
             JsonNode geometria = feicao.get("geometry");
             linhas.add(new Linha(i + 1, dados, geometria == null || geometria.isNull() ? null : geometria.toString()));
         }
-        return linhas;
+        return new Arquivo(linhas, sridDeclarado(raiz.path("crs")));
+    }
+
+    /**
+     * SRID do membro crs (GeoJSON de 2008), como "EPSG:31983" ou
+     * "urn:ogc:def:crs:EPSG::31983". CRS84 é o WGS 84 em longitude e latitude (4326).
+     * Sem crs, vale o SRID escolhido na tela; a RFC 7946 fixa o WGS 84.
+     */
+    static Integer sridDeclarado(JsonNode crs) {
+        String nome = crs.path("properties").path("name").asString("").trim();
+        if (nome.isEmpty()) {
+            return null;
+        }
+        if (nome.toUpperCase(Locale.ROOT).endsWith("CRS84")) {
+            return 4326;
+        }
+        Matcher m = Pattern.compile("EPSG:+(?:[0-9.]*:)?(\\d+)$",
+                Pattern.CASE_INSENSITIVE).matcher(nome);
+        if (!m.find()) {
+            throw erro("O membro crs do GeoJSON (\"" + nome + "\") não indica um código EPSG.");
+        }
+        return Integer.valueOf(m.group(1));
     }
 
     // -------------------------------------------------------------- comum

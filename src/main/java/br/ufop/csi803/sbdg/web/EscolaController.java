@@ -2,6 +2,7 @@ package br.ufop.csi803.sbdg.web;
 
 import br.ufop.csi803.sbdg.servico.EscolaService;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import lombok.RequiredArgsConstructor;
@@ -30,8 +31,9 @@ public class EscolaController {
     PagedModel<EscolaResposta> listar(
             @RequestParam(required = false) String nome,
             @RequestParam(required = false) Integer codIbge,
-            @RequestParam(defaultValue = "0") @PositiveOrZero int page,
-            @RequestParam(defaultValue = "20") @Positive int size) {
+            @RequestParam(defaultValue = "0") @PositiveOrZero(message = "A página não pode ser negativa.") int page,
+            @RequestParam(defaultValue = "20") @Positive(message = "Use pelo menos 1 registro por página.")
+            @Max(value = 100, message = "Use no máximo 100 registros por página.") int size) {
         return new PagedModel<>(servico.listar(nome, codIbge, PageRequest.of(page, size)));
     }
 

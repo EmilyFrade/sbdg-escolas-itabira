@@ -11,6 +11,11 @@ const numero = (valor) => valor.toLocaleString('pt-BR');
 async function iniciarEnvio() {
   document.getElementById('inicio').hidden = false;
   const formulario = document.getElementById('formulario');
+  // GeoJSON é WGS 84 pela RFC 7946; o usuário ainda pode trocar o SRID
+  formulario.elements.arquivo.addEventListener('change', () => {
+    const nome = formulario.elements.arquivo.files[0]?.name.toLowerCase() ?? '';
+    if (/\.(geo)?json$/.test(nome)) formulario.elements.srid.value = '4326';
+  });
   formulario.addEventListener('submit', async (evento) => {
     evento.preventDefault();
     const resumo = await salvar(formulario, 'POST', '/importacoes', new FormData(formulario));

@@ -43,8 +43,7 @@ public class ImportacaoService {
         if (!CAMADAS.contains(camada)) {
             throw ErroNegocio.campo("camada", "Escolha a camada: escolas ou trechos.");
         }
-        if (srid == null || !jdbc.queryForObject(
-                "SELECT EXISTS (SELECT 1 FROM spatial_ref_sys WHERE srid = ?)", Boolean.class, srid)) {
+        if (!sridExiste(srid)) {
             throw ErroNegocio.campo("srid", "Este SRID não existe na tabela spatial_ref_sys.");
         }
         String limpa = Textos.limpar(fonte);
@@ -57,11 +56,20 @@ public class ImportacaoService {
         String nome = arquivo.getOriginalFilename() == null ? "arquivo" : arquivo.getOriginalFilename();
         String formato = formato(nome);
 
-        List<LeitorImportacao.Linha> linhas;
+        LeitorImportacao.Arquivo lido;
         try {
-            linhas = LeitorImportacao.ler(formato, arquivo.getBytes(), json);
+            lido = LeitorImportacao.ler(formato, arquivo.getBytes(), json);
         } catch (IOException e) {
             throw ErroNegocio.campo("arquivo", "Não foi possível ler o arquivo enviado.");
+        }
+        List<LeitorImportacao.Linha> linhas = lido.linhas();
+        // O crs declarado no GeoJSON vale mais que o SRID escolhido na tela
+        if (lido.sridDeclarado() != null) {
+            if (!sridExiste(lido.sridDeclarado())) {
+                throw ErroNegocio.campo("arquivo",
+                        "O crs do GeoJSON (EPSG:" + lido.sridDeclarado() + ") não existe na tabela spatial_ref_sys.");
+            }
+            srid = lido.sridDeclarado();
         }
 
         Integer id = jdbc.queryForObject("""
@@ -155,6 +163,11 @@ public class ImportacaoService {
         if (!"pendente".equals(importacao.situacao())) {
             throw ErroNegocio.conflito("situacao", "Esta importação já está " + importacao.situacao() + ".");
         }
+    }
+
+    private boolean sridExiste(Integer srid) {
+        return srid != null && Boolean.TRUE.equals(jdbc.queryForObject(
+                "SELECT EXISTS (SELECT 1 FROM spatial_ref_sys WHERE srid = ?)", Boolean.class, srid));
     }
 
     private static String formato(String nome) {
